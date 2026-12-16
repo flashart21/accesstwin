@@ -57,7 +57,7 @@ def own_checks(page):
     issues = []
     for el in page_tools.list_elements(page):
         sel = f'[data-at-id="{el.id}"]'
-        snippet = page.locator(sel).evaluate("e => e.outerHTML.slice(0, 160)")
+        snippet = page.locator(sel).first.evaluate("e => e.outerHTML.slice(0, 160)")
         interactive = el.clickable and el.tag not in ("label",)
         if interactive and not el.focusable:
             issues.append(_issue("keyboard-unreachable", snippet))

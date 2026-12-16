@@ -97,7 +97,8 @@ def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_st
                 break
             if safe_mode and safe_mode.stopped:
                 visit.status = "success"
-                visit.reason = "Reached the end of the form and sent it (stopped by safe mode: nothing was sent)."
+                visit.reason = ("Reached the end of the form and sent it (stopped by safe mode: nothing was sent). "
+                                f"Stopped request: {safe_mode.stopped[0]}")
                 break
             if not local and refused_by_site(page):
                 visit.status = "refused"
@@ -131,7 +132,7 @@ def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_st
             if safe_mode:
                 safe_mode.armed = False
             if safe_mode and safe_mode.stopped:
-                outcome += " (the form was stopped by safe mode: nothing was sent, this counts as done)"
+                outcome += f" (safe mode stopped the form: {safe_mode.stopped[0]})"
             misses_in_a_row = misses_in_a_row + 1 if "missed" in outcome else 0
             step = Step(number, act.thought, describe(act), outcome, _shot(page), persona.last)
             visit.steps.append(step)

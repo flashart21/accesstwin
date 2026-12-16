@@ -11,7 +11,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import html_report, replay, report, runner
+from . import __version__, html_report, replay, report, runner
 from .personas import ALL
 
 
@@ -34,6 +34,7 @@ def parse(argv=None):
 
 def main(argv=None):
     args = parse(argv)
+    print(f"AccessTwin {__version__}", flush=True)
     brain = "offline" if args.offline else "claude"
     visitors = args.visitors.split(",")
 

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 # which texts are too pale to read.
 ELEMENTS_JS = r"""
 () => {
+  document.querySelectorAll('[data-at-id]').forEach(e => e.removeAttribute('data-at-id'));
   const lum = (c) => {
     const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null;
     const p = m[1].split(',').map(s => parseFloat(s));

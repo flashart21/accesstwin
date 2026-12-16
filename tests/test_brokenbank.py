@@ -116,6 +116,18 @@ def test_safe_mode_ignores_background_requests(site, browser):
     page.evaluate(post, site + "/analytics/collect")  # tracker, even right after a press
     page.evaluate(post, "https://example.org/api/save")  # another website
     assert safe.stopped == [] and len(safe.blocked) == 3
+    safe.armed = False
+    page.evaluate("""url => { const f = document.createElement('form'); f.method = 'post'; f.action = url;
+        document.body.append(f); f.submit(); }""", site + "/background")  # no button pressed
+    page.wait_for_timeout(300)
+    assert safe.stopped == []
+    page.goto(site + "/fixed")
+    safe.armed = True
+    page.evaluate("""url => { const f = document.createElement('iframe'); document.body.append(f);
+        f.contentDocument.body.innerHTML = '<form method=post action="' + url + '"></form>';
+        f.contentDocument.forms[0].submit(); }""", site + "/widget")  # a form inside an iframe
+    page.wait_for_timeout(300)
+    assert safe.stopped == []
     page.evaluate(post, site + "/api/save")  # the visitor pressed a button: this is the form
     assert len(safe.stopped) == 1
     context.close()
@@ -131,3 +143,15 @@ def test_bot_wall_is_not_counted(browser):
     assert not refused_by_site(page)
     page.close()
     assert report.score([type("V", (), {"status": s})() for s in ("success", "refused", "blocked")]) == (1, 2)
+
+
+def test_element_ids_stay_unique(browser):
+    from accesstwin import page_tools
+    page = browser.new_page()
+    page.set_content("<button>A</button><button>B</button>")
+    page_tools.list_elements(page)
+    page.evaluate("document.body.append(document.querySelector('button').cloneNode(true))")  # a carousel copies a slide
+    page_tools.list_elements(page)
+    ids = page.evaluate("[...document.querySelectorAll('[data-at-id]')].map(e => e.dataset.atId)")
+    assert len(ids) == len(set(ids)) == 3
+    page.close()

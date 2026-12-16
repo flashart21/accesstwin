@@ -71,10 +71,21 @@ class SafeMode:
         if req.method in ("GET", "HEAD", "OPTIONS"):
             route.continue_()
             return
-        line = f"{req.method} {req.url[:120]}"
+        line = f"{req.method} {req.resource_type} {req.url[:120]}"
         self.blocked.append(line)
-        same_site = _site(urlparse(req.url).hostname) == _site(self.host)
-        if req.resource_type == "document" or (
-                self.armed and same_site and req.resource_type in ("xhr", "fetch") and not TRACKING.search(req.url)):
+        if self._is_the_form(req):
             self.stopped.append(line)
         route.abort()
+
+    def _is_the_form(self, req):
+        """Only a send the visitor caused, to the website itself, in the page (not an iframe), counts."""
+        if not self.armed or TRACKING.search(req.url):
+            return False
+        if _site(urlparse(req.url).hostname) != _site(self.host):
+            return False
+        if req.resource_type == "document":
+            try:
+                return req.frame.parent_frame is None
+            except Exception:
+                return False
+        return req.resource_type in ("xhr", "fetch")

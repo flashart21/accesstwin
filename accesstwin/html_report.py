@@ -7,7 +7,7 @@ import base64
 from datetime import date
 from html import escape
 
-from . import replay
+from . import __version__, replay
 from .report import LABEL, main_issues, score, steps_text
 
 STYLE = """
@@ -75,7 +75,7 @@ def as_html(url, results):
         body.append(f"<h2>Task: {escape(goal)} <span class='muted'>({ok}/{n} succeeded)</span></h2>")
         body.append('<div class="grid">' + "".join(_visit(v, goal) for v in visits) + "</div>")
         body.extend(_details(v) for v in visits)
-    body.append("<footer>Made with AccessTwin: AI visitors with disabilities test the site in a real browser. "
+    body.append(f"<footer>Made with AccessTwin {__version__}: AI visitors with disabilities test the site in a real browser. "
                 "A visitor who gets stuck is a strong signal, not a legal audit: confirm with real users.</footer>")
     body.append("</main>")
     return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>AccessTwin report</title>'
