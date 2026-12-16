@@ -50,6 +50,32 @@ python -m accesstwin http://127.0.0.1:5001/fixed  --success Welcome --offline   
 python -m accesstwin http://127.0.0.1:5001/broken --task "Create an account" --success Welcome --replay reports
 ```
 
+## Install as a tool
+
+```bash
+pip install "git+https://github.com/flashart21/accesstwin"
+python -m playwright install chromium
+accesstwin https://example.org --discover 2 --html report.html --replay reports
+```
+
+`--html` writes one self-contained page (score, replays, fixes) you can attach to a ticket.
+`--min-score 0.75` makes the command fail when fewer than 75 % of the journeys succeed.
+
+## In your CI (GitHub Action)
+
+```yaml
+- uses: flashart21/accesstwin@main
+  with:
+    url: https://staging.example.org/signup
+    task: Create an account
+    success: Welcome
+    min-score: "1"            # every visitor must succeed, or the build fails
+    anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+```
+
+The HTML report and the replays are uploaded as the `accesstwin-report` artifact of the run.
+This repository runs the action on its own BrokenBank demo in `.github/workflows/tests.yml`.
+
 ## Replays
 
 Every visit can be watched again as an animated GIF: what the visitor saw, the thought behind each move,

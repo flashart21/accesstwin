@@ -1,0 +1,56 @@
+name: AccessTwin
+description: AI visitors with disabilities try your website and the job fails if too many of them get stuck.
+branding:
+  icon: eye
+  color: orange
+inputs:
+  url:
+    description: Page to test
+    required: true
+  task:
+    description: What the visitors should do (leave empty to let AccessTwin find tasks)
+    default: ""
+  success:
+    description: Text that appears when the task is done
+    default: ""
+  discover:
+    description: Number of tasks to find when no task is given
+    default: "2"
+  visitors:
+    description: Comma list of visitors
+    default: fatima,jean,karim,lina
+  min-score:
+    description: Minimum share of journeys that must succeed (0 to 1)
+    default: "1"
+  offline:
+    description: "true = rule-based visitors, no API key"
+    default: "false"
+  anthropic-api-key:
+    description: Anthropic API key (pass it from a repository secret)
+    default: ""
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - shell: bash
+      run: |
+        pip install "${{ github.action_path }}"
+        python -m playwright install --with-deps chromium
+    - shell: bash
+      env:
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        AT_URL: ${{ inputs.url }}
+        AT_TASK: ${{ inputs.task }}
+        AT_SUCCESS: ${{ inputs.success }}
+      run: |
+        args=(--visitors "${{ inputs.visitors }}" --min-score "${{ inputs.min-score }}" --html accesstwin-report/report.html --replay accesstwin-report)
+        if [ -n "$AT_TASK" ]; then args+=(--task "$AT_TASK" --success "$AT_SUCCESS"); else args+=(--discover "${{ inputs.discover }}"); fi
+        if [ "${{ inputs.offline }}" = "true" ]; then args+=(--offline); fi
+        accesstwin "$AT_URL" "${args[@]}"
+    - if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: accesstwin-report
+        path: accesstwin-report

@@ -56,7 +56,7 @@ def show_visits(visits, goal, key):
                                    mime="image/gif", key=f"gif-{key}-{p.key}")
     for v in visits:
         p = v.persona
-        with st.expander(f"{p.emoji} {p.name}: {len(v.steps)} steps, {report.LABEL.get(v.status, v.status)}"):
+        with st.expander(f"{p.emoji} {p.name}: {len(v.steps)} step{"s" if len(v.steps) != 1 else ""}, {report.LABEL.get(v.status, v.status)}"):
             for issue, count in report.main_issues(v):
                 where = f" ({count} places)" if count > 1 else ""
                 st.markdown(f"**{issue.title}**{where}  \nFix: {issue.fix}  \n_WCAG {issue.wcag}_")

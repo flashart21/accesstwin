@@ -78,3 +78,25 @@ def test_replay_gif(site, browser, tmp_path):
     data = replay.make_gif(v, "Create an account", tmp_path / "karim.gif")
     assert data[:6] == b"GIF89a"
     assert Image.open(tmp_path / "karim.gif").n_frames == len(v.steps) + 1
+
+
+def test_html_report(site, browser):
+    from accesstwin import html_report
+    visits = [visit(browser, site + "/broken", k) for k in ("karim", "lina")]
+    page = html_report.as_html(site + "/broken", {"Create an account": visits})
+    assert page.startswith("<!DOCTYPE html>") and "0 / 2" in page
+    assert page.count("data:image/gif;base64,") == 2
+
+
+def test_cli_min_score(site, tmp_path):
+    import subprocess
+    import sys
+
+    def cli(*args):
+        return subprocess.run([sys.executable, "-m", "accesstwin", *args, "--task", "Create an account",
+                               "--success", "Welcome", "--offline", "--visitors", "karim"],
+                              capture_output=True, text=True).returncode
+
+    assert cli(site + "/fixed", "--min-score", "1", "--html", str(tmp_path / "r.html")) == 0
+    assert (tmp_path / "r.html").exists()
+    assert cli(site + "/broken", "--min-score", "0.5") == 1
