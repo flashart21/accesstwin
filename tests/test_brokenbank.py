@@ -100,3 +100,34 @@ def test_cli_min_score(site, tmp_path):
     assert cli(site + "/fixed", "--min-score", "1", "--html", str(tmp_path / "r.html")) == 0
     assert (tmp_path / "r.html").exists()
     assert cli(site + "/broken", "--min-score", "0.5") == 1
+
+
+def test_safe_mode_ignores_background_requests(site, browser):
+    from accesstwin.site import SafeMode
+    context = browser.new_context()
+    safe = SafeMode()
+    safe.host = "127.0.0.1"
+    safe.install(context)
+    page = context.new_page()
+    page.goto(site + "/fixed")
+    post = "url => fetch(url, {method: 'POST', body: 'x'}).catch(() => 0)"
+    page.evaluate(post, site + "/api/save")  # not after a button press: background
+    safe.armed = True
+    page.evaluate(post, site + "/analytics/collect")  # tracker, even right after a press
+    page.evaluate(post, "https://example.org/api/save")  # another website
+    assert safe.stopped == [] and len(safe.blocked) == 3
+    page.evaluate(post, site + "/api/save")  # the visitor pressed a button: this is the form
+    assert len(safe.stopped) == 1
+    context.close()
+
+
+def test_bot_wall_is_not_counted(browser):
+    from accesstwin.site import refused_by_site
+    page = browser.new_page()
+    page.set_content("<title>Access Denied</title><h1>Access Denied</h1>"
+                     "<p>You don't have permission to access this server. Reference #18.5a</p>")
+    assert refused_by_site(page)
+    page.set_content("<h1>Welcome</h1><p>Pay your parking ticket online.</p>")
+    assert not refused_by_site(page)
+    page.close()
+    assert report.score([type("V", (), {"status": s})() for s in ("success", "refused", "blocked")]) == (1, 2)

@@ -87,7 +87,8 @@ def verdict_frame(visit, goal):
         img = _shot(last, W / 1000).crop((0, 0, W, SHOT_H)).point(lambda v: int(v * 0.35))
         canvas.paste(img, (0, 0))
     draw = ImageDraw.Draw(canvas)
-    draw.text((60, 240), "SUCCEEDED" if ok else "BLOCKED", font=_font(84, bold=True), fill=GREEN if ok else RED)
+    word, color = ("SUCCEEDED", GREEN) if ok else ("NOT COUNTED", SUN) if visit.status == "refused" else ("BLOCKED", RED)
+    draw.text((60, 240), word, font=_font(84, bold=True), fill=color)
     draw.text((60, 350), f"{p.name}, {p.summary}", font=_font(30, bold=True), fill=WHITE)
     draw.text((60, 400), f"Task: {goal}", font=_font(26), fill=SUN)
     y = 460

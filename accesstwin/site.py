@@ -28,20 +28,53 @@ def is_local(url):
     return host in ("localhost", "127.0.0.1", "0.0.0.0") or host.endswith(".local")
 
 
+TRACKING = re.compile(r"analytics|collect|track|beacon|telemetry|metrics|pixel|gtm|/log|/rum|stats|"
+                      r"doubleclick|facebook|hotjar|clarity|newrelic|sentry|datadog", re.I)
+
+BLOCK_PAGE = re.compile(r"access denied|you don.t have permission to access|attention required|"
+                        r"verify (that )?you are (a )?human|are you a robot|just a moment|captcha|"
+                        r"request (was )?blocked|unusual traffic", re.I)
+
+
+def _site(host):
+    return ".".join((host or "").split(".")[-2:])
+
+
+def refused_by_site(page):
+    """True when the page is a bot-protection wall, not the real website.
+    The visitors are not blocked by an accessibility problem there, so the journey is not counted."""
+    try:
+        text = page.locator("body").inner_text(timeout=2000)
+        return len(text) < 1500 and bool(BLOCK_PAGE.search(page.title() + " " + text[:600]))
+    except Exception:
+        return False
+
+
 class SafeMode:
-    """On real websites, never send anything: requests that would submit data are stopped.
-    The visitor reached the end of the journey, the site receives nothing."""
+    """On real websites, never send anything: every request that could send data is stopped.
+
+    A stopped request only counts as "the visitor sent the form" when the visitor has just pressed a button
+    (or Enter) and the request goes to the website itself. Background requests (analytics, trackers, logs)
+    are stopped too, silently: they say nothing about the visitor's journey."""
 
     def __init__(self):
-        self.stopped = []
+        self.stopped = []  # form sends caused by the visitor
+        self.blocked = []  # everything that was stopped, for the record
+        self.armed = False  # set by the runner right before a submit-like action
+        self.host = ""
 
     def install(self, context):
         context.route("**/*", self._route)
 
     def _route(self, route):
         req = route.request
-        if req.method not in ("GET", "HEAD", "OPTIONS") and req.resource_type in ("document", "xhr", "fetch", "form"):
-            self.stopped.append(f"{req.method} {req.url[:120]}")
-            route.abort()
-        else:
+        if req.method in ("GET", "HEAD", "OPTIONS"):
             route.continue_()
+            return
+        line = f"{req.method} {req.url[:120]}"
+        self.blocked.append(line)
+        same_site = _site(urlparse(req.url).hostname) == _site(self.host)
+        if req.resource_type == "document" or (
+                self.armed and same_site and req.resource_type in ("xhr", "fetch") and not TRACKING.search(req.url)):
+            self.stopped.append(line)
+        route.abort()

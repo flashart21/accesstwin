@@ -4,12 +4,19 @@ from .audit import RELEVANT
 
 SAME_AS = {"color-contrast": "pale-text", "target-size": "small-target"}
 
-LABEL = {"success": "✅ Succeeded", "blocked": "❌ Blocked", "out_of_steps": "⚠️ Ran out of steps", "error": "⚠️ Error"}
+LABEL = {"success": "✅ Succeeded", "blocked": "❌ Blocked", "out_of_steps": "⚠️ Ran out of steps", "error": "⚠️ Error",
+         "refused": "🚫 Site refused the test browser"}
 
 
 def score(visits):
-    ok = sum(v.status == "success" for v in visits)
-    return ok, len(visits)
+    """(succeeded, counted). A journey the website refused to the test browser is not counted."""
+    counted = [v for v in visits if v.status != "refused"]
+    return sum(v.status == "success" for v in counted), len(counted)
+
+
+def steps_text(visit):
+    n = len(visit.steps)
+    return f"{n} step" + ("" if n == 1 else "s")
 
 
 def main_issues(visit, limit=3):

@@ -47,7 +47,8 @@ def show_visits(visits, goal, key):
         with col:
             st.subheader(f"{p.emoji} {p.name}")
             st.caption(p.summary)
-            (st.success if v.status == "success" else st.error)(report.LABEL.get(v.status, v.status))
+            show = {"success": st.success, "refused": st.warning}.get(v.status, st.error)
+            show(report.LABEL.get(v.status, v.status))
             st.write(v.reason)
             if v.steps:
                 gif = replay.make_gif(v, goal)
@@ -56,7 +57,7 @@ def show_visits(visits, goal, key):
                                    mime="image/gif", key=f"gif-{key}-{p.key}")
     for v in visits:
         p = v.persona
-        with st.expander(f"{p.emoji} {p.name}: {len(v.steps)} step{"s" if len(v.steps) != 1 else ""}, {report.LABEL.get(v.status, v.status)}"):
+        with st.expander(f"{p.emoji} {p.name}: {report.steps_text(v)}, {report.LABEL.get(v.status, v.status)}"):
             for issue, count in report.main_issues(v):
                 where = f" ({count} places)" if count > 1 else ""
                 st.markdown(f"**{issue.title}**{where}  \nFix: {issue.fix}  \n_WCAG {issue.wcag}_")
@@ -93,8 +94,8 @@ with st.spinner("The visitors are trying your website..."):
 live.empty()
 
 if len(results) > 1:
-    done = sum(v.status == "success" for vs in results.values() for v in vs)
-    total = sum(len(vs) for vs in results.values())
+    done = sum(report.score(vs)[0] for vs in results.values())
+    total = sum(report.score(vs)[1] for vs in results.values())
     st.metric("Journeys completed", f"{done} / {total}")
 for i, (goal, visits) in enumerate(results.items()):
     st.header(f"Task: {goal}")

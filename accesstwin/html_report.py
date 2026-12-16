@@ -8,7 +8,7 @@ from datetime import date
 from html import escape
 
 from . import replay
-from .report import LABEL, main_issues, score
+from .report import LABEL, main_issues, score, steps_text
 
 STYLE = """
 body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f4f6fb;color:#13203b}
@@ -37,7 +37,7 @@ def _visit(v, goal):
     ok = v.status == "success"
     parts = [f'<div class="card"><h3>{escape(p.emoji)} {escape(p.name)}</h3>',
              f'<div class="muted">{escape(p.summary)}</div>',
-             f'<p class="{"ok" if ok else "ko"}">{escape(LABEL.get(v.status, v.status))}</p>',
+             f'<p class="{"ok" if ok else "muted" if v.status == "refused" else "ko"}">{escape(LABEL.get(v.status, v.status))}</p>',
              f"<p>{escape(v.reason)}</p>"]
     if v.steps:
         gif = base64.b64encode(replay.make_gif(v, goal)).decode()
@@ -49,7 +49,7 @@ def _visit(v, goal):
 
 def _details(v):
     p = v.persona
-    rows = [f"<details><summary>{escape(p.emoji)} {escape(p.name)}: {len(v.steps)} step{"s" if len(v.steps) != 1 else ""}, "
+    rows = [f"<details><summary>{escape(p.emoji)} {escape(p.name)}: {steps_text(v)}, "
             f"{escape(LABEL.get(v.status, v.status))}</summary>"]
     for issue, count in main_issues(v):
         where = f" ({count} places)" if count > 1 else ""

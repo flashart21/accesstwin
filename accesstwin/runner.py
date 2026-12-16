@@ -1,13 +1,14 @@
 """Runs each visitor on a website: perceive -> decide -> act, until success, giving up or the step limit."""
 
 from contextlib import contextmanager
+from urllib.parse import urlparse
 from dataclasses import dataclass, field
 
 from playwright.sync_api import sync_playwright
 
 from . import audit, config
 from .brain import BRAINS, judge
-from .site import SafeMode, dismiss_cookies, is_local
+from .site import SafeMode, dismiss_cookies, is_local, refused_by_site
 from .personas import ALL
 
 
@@ -33,6 +34,17 @@ class Visit:
     @property
     def blocked_step(self):
         return self.steps[-1] if self.steps and self.status != "success" else None
+
+
+def _submit_like(act, perception):
+    """Could this action send a form? (pressing Enter or Space, or clicking a button)"""
+    if act.action in ("press_enter", "press_space"):
+        return True
+    if act.action == "click":
+        el = perception.elements.get(act.element_id)
+        return el is not None and (el.tag == "button" or (el.tag == "input" and el.type in ("submit", "image"))
+                                   or (el.tag not in ("a", "input", "select", "textarea") and el.clickable))
+    return False
 
 
 def describe(act):
@@ -70,7 +82,8 @@ def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_st
     visit = Visit(persona=persona)
     mind = BRAINS[brain](persona, task)
     context = b.new_context(viewport={"width": 1000, "height": 800}, locale="en-US")
-    safe_mode = SafeMode() if (safe if safe is not None else not is_local(url)) else None
+    local = is_local(url)
+    safe_mode = SafeMode() if (safe if safe is not None else not local) else None
     if safe_mode:
         safe_mode.install(context)
     page = context.new_page()
@@ -86,6 +99,14 @@ def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_st
                 visit.status = "success"
                 visit.reason = "Reached the end of the form and sent it (stopped by safe mode: nothing was sent)."
                 break
+            if not local and refused_by_site(page):
+                visit.status = "refused"
+                visit.reason = ("The website showed a bot-protection page (\"Access denied\") to the test browser. "
+                                "This is not an accessibility problem and is not counted. Test a staging site or "
+                                "ask the site owner to allow AccessTwin.")
+                visit.steps.append(Step(number, "This page is a security wall, not the website.", "stop",
+                                        visit.reason, _shot(page)))
+                break
             perception = persona.perceive(page)
             act = mind.decide(perception, visit.steps)
             if act.action == "done":
@@ -98,12 +119,17 @@ def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_st
                 visit.status, visit.reason = "blocked", act.thought
                 visit.steps.append(Step(number, act.thought, "give up", "gave up", _shot(page)))
                 break
+            if safe_mode:
+                safe_mode.host = urlparse(page.url).hostname or ""
+                safe_mode.armed = _submit_like(act, perception)
             outcome = persona.execute(page, act, perception)
             try:
                 page.wait_for_load_state(timeout=8000)
             except Exception:
                 pass
             page.wait_for_timeout(250)
+            if safe_mode:
+                safe_mode.armed = False
             if safe_mode and safe_mode.stopped:
                 outcome += " (the form was stopped by safe mode: nothing was sent, this counts as done)"
             misses_in_a_row = misses_in_a_row + 1 if "missed" in outcome else 0
@@ -120,7 +146,7 @@ def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_st
             visit.reason = f"Still not finished after {len(visit.steps)} steps."
         if visit.status == "out_of_steps" and (_shows(page, success_text) or (safe_mode and safe_mode.stopped)):
             visit.status, visit.reason = "success", "Finished on the last step."
-        if visit.status != "success":
+        if visit.status not in ("success", "refused"):
             visit.issues = audit.audit_page(page, persona_key)
     except Exception as exc:  # keep the other visitors running
         visit.status = "error"
