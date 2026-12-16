@@ -51,3 +51,30 @@ def test_fixed_site_has_no_own_issues(site, browser):
     page.goto(site + "/fixed")
     assert [i.rule for i in audit.own_checks(page)] == []
     page.close()
+
+
+def test_safe_mode_stops_the_form_and_counts_it_as_reached(site, browser):
+    v = runner.run_visit(browser, site + "/fixed", "Create an account", "fatima", brain="offline",
+                         success_text="", safe=True)
+    assert v.status == "success", v.reason
+    assert "safe mode" in v.reason
+
+
+def test_rotor_cannot_find_an_unnamed_button(site, browser):
+    from accesstwin.personas import Fatima
+
+    page = browser.new_page()
+    page.goto(site + "/broken")
+    assert "no button" in Fatima.jump_to(page, "button: Continue")
+    page.goto(site + "/fixed")
+    assert "Create my account" in Fatima.jump_to(page, "button: Create my account")
+    page.close()
+
+
+def test_replay_gif(site, browser, tmp_path):
+    from PIL import Image
+    from accesstwin import replay
+    v = visit(browser, site + "/broken", "karim")
+    data = replay.make_gif(v, "Create an account", tmp_path / "karim.gif")
+    assert data[:6] == b"GIF89a"
+    assert Image.open(tmp_path / "karim.gif").n_frames == len(v.steps) + 1

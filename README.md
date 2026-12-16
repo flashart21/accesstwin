@@ -26,8 +26,8 @@ then audit the page where they stopped (axe-core + AccessTwin checks) and sugges
 
 - **Browser:** Playwright (Python) + Chromium
 - **Visitor brain:** Claude Haiku 5.5 through the Anthropic API (structured JSON output); an offline rule-based brain needs no key
-- **Audit:** axe-core (`axe-playwright-python`), contrast and target-size checks, `textstat` for readability
-- **Interface:** Streamlit · **Demo site:** Flask
+- **Audit:** axe-core (`axe-playwright-python`), contrast and target-size checks and a plain-language check
+- **Interface:** Streamlit · **Replays:** Pillow (animated GIF) · **Demo site:** Flask
 
 ## Quick start
 
@@ -44,11 +44,28 @@ python -m streamlit run app.py            # in a second terminal (same venv)
 Command line:
 
 ```bash
+python -m accesstwin https://example.org --discover 3          # AccessTwin finds 3 important tasks itself
 python -m accesstwin http://127.0.0.1:5001/broken --task "Create an account" --success Welcome
 python -m accesstwin http://127.0.0.1:5001/fixed  --success Welcome --offline   # no API key
+python -m accesstwin http://127.0.0.1:5001/broken --task "Create an account" --success Welcome --replay reports
 ```
 
+## Replays
+
+Every visit can be watched again as an animated GIF: what the visitor saw, the thought behind each move,
+where Karim's click really landed (green = hit, red = missed), what Fatima's screen reader announced,
+and a final SUCCEEDED / BLOCKED card. The Streamlit app shows one replay per visitor with a download
+button; on the command line, `--replay DIR` saves them.
+
 Tests (offline visitors, no API key): `pytest -q`
+
+## Real websites, safely
+
+- **Task discovery:** AccessTwin reads the page and proposes the journeys real visitors come for (search, contact, sign-up…).
+- **Safe mode** (on by default for every non-local site): any request that would send data is stopped, so no form is
+  ever submitted. Reaching that point counts as finishing the journey.
+- Cookie banners are closed before the visit; long pages are scrolled; Fatima uses the screen-reader element list
+  ("rotor") to jump to named links, buttons and fields, like real screen-reader users do.
 
 ## The demo: BrokenBank
 
@@ -62,4 +79,4 @@ with real people with disabilities.
 
 ## Built with
 
-Python, Playwright, Anthropic API (Claude), axe-core, textstat, Streamlit, Flask.
+Python, Playwright, Anthropic API (Claude), axe-core, Streamlit, Flask.

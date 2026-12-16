@@ -3,8 +3,6 @@
 import re
 from dataclasses import dataclass
 
-import textstat
-
 from . import page_tools
 
 
@@ -42,6 +40,16 @@ FIXES = {
                       "3.3.3 Error Suggestion"),
 }
 
+def hard_to_read(text):
+    """Simple readability check (no download needed): long sentences or many long words."""
+    words = re.findall(r"[A-Za-zÀ-ÿ]+", text)
+    if len(words) < 6:
+        return False
+    sentences = max(1, len(re.findall(r"[.!?]+", text)))
+    long_words = sum(len(w) >= 9 for w in words) / len(words)
+    return len(words) / sentences > 25 or long_words > 0.3
+
+
 CRYPTIC = re.compile(r"0x[0-9a-f]+|ERR_|_failed|\w+\(\w+=", re.IGNORECASE)
 
 
@@ -53,12 +61,13 @@ def own_checks(page):
         interactive = el.clickable and el.tag not in ("label",)
         if interactive and not el.focusable:
             issues.append(_issue("keyboard-unreachable", snippet))
-        if interactive and el.tag != "label" and (el.w < 24 or el.h < 24):
+        inline_link = el.tag == "a" and bool(el.text)  # links inside text are exempt in WCAG 2.5.8
+        if interactive and not inline_link and ((el.w < 24 and el.h < 24) or min(el.w, el.h) < 12):
             issues.append(_issue("small-target", snippet))
         if el.text and el.tag not in ("input", "select", "textarea"):
             if el.contrast < (3 if el.font >= 18.5 else 4.5):
                 issues.append(_issue("pale-text", snippet))
-            hard = len(el.text.split()) > 6 and textstat.flesch_reading_ease(el.text) < 40
+            hard = hard_to_read(el.text)
             if CRYPTIC.search(el.text) or ("error" in el.text.lower() and hard):
                 issues.append(_issue("cryptic-error", snippet))
     return issues

@@ -6,8 +6,10 @@ from dataclasses import dataclass, field
 
 from . import page_tools
 
-KEYBOARD_ACTIONS = ["press_tab", "press_shift_tab", "press_enter", "press_space", "type_text", "done", "give_up"]
-POINTER_ACTIONS = ["click", "type_text", "press_enter", "done", "give_up"]
+KEYBOARD_ACTIONS = ["press_tab", "press_shift_tab", "press_enter", "press_space", "type_text", "jump_to", "done", "give_up"]
+POINTER_ACTIONS = ["click", "type_text", "press_enter", "scroll_down", "scroll_up", "done", "give_up"]
+ROTOR_ROLES = ("link", "button", "textbox", "searchbox", "checkbox", "radio", "combobox", "heading")
+MAX_SEEN = 120
 
 
 @dataclass
@@ -33,18 +35,29 @@ class Persona:
     profile = ""  # how the visitor behaves, given to the model
     data = {}  # what the visitor types in forms
     actions = POINTER_ACTIONS
+    sees_screen = True
 
     def __init__(self, seed=0):
         self.rng = random.Random(seed)
+        self.last = None  # what the last action looked like, for the replay video
 
     # ---- perception -------------------------------------------------------
     def element_text(self, el):
         return el.text
 
     def perceive(self, page):
-        elements = page_tools.list_elements(page)
+        elements = [el for el in page_tools.list_elements(page) if el.in_view][:MAX_SEEN]
         lines = [el.describe(self.element_text(el)) for el in elements]
-        return Perception(text="Elements you can see, top to bottom:\n" + "\n".join(lines),
+        above, below = page_tools.scroll_state(page)
+        hint = []
+        if above:
+            hint.append("There is more page above (scroll_up).")
+        if below:
+            hint.append("There is more page below (scroll_down).")
+        return Perception(text=f"Page: {page.title()}\nElements you can see on the screen, top to bottom:\n"
+                               + "\n".join(lines) + ("\n" + " ".join(hint) if hint else "")
+                               + "\n\n(The picture shows your screen. Use it to recognise icons.)",
+                          image=page.screenshot(type="jpeg", quality=45) if self.sees_screen else None,
                           elements={el.id: el for el in elements})
 
     # ---- actions ----------------------------------------------------------
@@ -53,16 +66,26 @@ class Persona:
 
     def execute(self, page, act, perception):
         """Run one action. Returns a short sentence describing what happened."""
+        self.last = None
         if act.action == "press_enter":
             page.keyboard.press("Enter")
             return "you pressed Enter"
+        if act.action in ("scroll_down", "scroll_up"):
+            page.mouse.wheel(0, 550 if act.action == "scroll_down" else -550)
+            page.wait_for_timeout(300)
+            return f"you scrolled {act.action.split('_')[1]}"
         if act.action in ("click", "type_text"):
             el = perception.elements.get(act.element_id)
             if el is None:
-                return f"there is no element [{act.element_id}]"
+                return f"there is no element [{act.element_id}] on the screen"
+            box = page_tools.element_box(page, el.id)
+            if box:  # the page may have moved: aim at where the element is now
+                el.x, el.y, el.w, el.h = box["x"], box["y"], box["width"], box["height"]
             x, y = self.click_point(el)
-            page.mouse.click(x, y)
             hit = el.x <= x <= el.x + el.w and el.y <= y <= el.y + el.h
+            self.last = {"shot": page.screenshot(type="jpeg", quality=70), "point": (x, y),
+                         "box": (el.x, el.y, el.w, el.h), "hit": hit}
+            page.mouse.click(x, y)
             miss = "" if hit else f" but your click missed: it landed {self._distance(el, x, y):.0f}px away from it"
             if act.action == "click":
                 return f"you clicked on [{el.id}]{miss}"
@@ -86,7 +109,9 @@ class Fatima(Persona):
     profile = (
         "You are Fatima, 34, blind since birth. You use a screen reader and only the keyboard: "
         "Tab moves to the next element, Shift+Tab to the previous one, Enter activates buttons and links, "
-        "Space ticks checkboxes, and you can type into the focused text field. "
+        "Space ticks checkboxes, and you can type into the focused text field. Like any screen reader user, "
+        "you can also open the list of links, buttons, fields and headings and jump straight to one "
+        "(jump_to, with text like 'link: Contact' or 'button: Search'); unnamed elements are not in that list. "
         "You cannot see the screen or use a mouse. You only know what the screen reader announces. "
         "If after going through the whole page twice you still cannot find a way to finish, you give up."
     )
@@ -100,10 +125,24 @@ class Fatima(Persona):
         return Perception(text=f"The screen reader reads this page as:\n{tree}\n\nFocused element now: {focus}")
 
     def execute(self, page, act, perception):
+        outcome = self._execute(page, act)
+        focus = page.locator(":focus")
+        box = None
+        try:
+            box = focus.first.bounding_box() if focus.count() else None
+        except Exception:
+            pass
+        self.last = {"focus": (box["x"], box["y"], box["width"], box["height"]) if box else None,
+                     "announce": page_tools.focused_description(page)}
+        return outcome
+
+    def _execute(self, page, act):
         keys = {"press_tab": "Tab", "press_shift_tab": "Shift+Tab", "press_enter": "Enter", "press_space": "Space"}
         if act.action in keys:
             page.keyboard.press(keys[act.action])
             return f"you pressed {keys[act.action]}; focus is now on: {page_tools.focused_description(page)}"
+        if act.action == "jump_to":
+            return self.jump_to(page, act.text)
         if act.action == "type_text":
             if page.locator(":focus").count() == 0:
                 return "nothing is focused, your typing went nowhere"
@@ -111,6 +150,31 @@ class Fatima(Persona):
             page.keyboard.type(act.text)
             return f'you typed "{act.text}" into: {page_tools.focused_description(page)}'
         return f"you cannot do {act.action} with a keyboard"
+
+    @staticmethod
+    def jump_to(page, target):
+        """Screen reader 'elements list' (rotor): jump to a named link, button, field or heading.
+        Elements with no name or no role do not appear in that list, like with a real screen reader."""
+        role, _, name = target.partition(":")
+        role, name = role.strip().lower(), name.strip().strip('"')
+        if role not in ROTOR_ROLES or not name:
+            return f'jump_to needs "role: name", with role in {", ".join(ROTOR_ROLES)}'
+        family = {"textbox": ("textbox", "searchbox", "combobox"), "searchbox": ("searchbox", "textbox", "combobox"),
+                  "combobox": ("combobox", "textbox", "searchbox"), "button": ("button", "link"),
+                  "link": ("link", "button")}.get(role, (role,))
+        loc = None
+        for r in family:
+            candidate = page.get_by_role(r, name=name)
+            if candidate.count():
+                loc, role = candidate, r
+                break
+        if loc is None:
+            return f'the screen reader list has no {role} named "{name}"'
+        el = loc.first
+        if role == "heading":
+            el.evaluate("e => { if (!e.hasAttribute('tabindex')) e.setAttribute('tabindex', '-1'); }")
+        el.focus()
+        return f"you jumped to: {page_tools.focused_description(page)}"
 
 
 class Jean(Persona):
@@ -124,6 +188,7 @@ class Jean(Persona):
         "cannot read, even if you could guess from its position: you are afraid of making mistakes with "
         "your bank. If you cannot understand what to do, you give up."
     )
+    sees_screen = False  # Jean gets his own, blurred picture
     data = {"full name": "Jean Tremblay", "email": "jean.t@example.com", "date of birth": "1948-02-14"}
 
     def element_text(self, el):
@@ -150,6 +215,7 @@ class Jean(Persona):
             document.getElementById('at-lowvision')?.remove();
             for (const e of document.querySelectorAll('[data-at-color]')) { e.style.color = e.dataset.atColor; delete e.dataset.atColor; }
         }""")
+        perception.text = perception.text.replace("\n\n(The picture shows your screen. Use it to recognise icons.)", "")
         perception.text += ("\n\n(The picture shows the page as you see it. "
                             "Text boxes do not tell you what they are for: only their labels do.)")
         return perception

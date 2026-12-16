@@ -26,7 +26,7 @@ ELEMENTS_JS = r"""
   for (const el of document.querySelectorAll(sel)) {
     const r = el.getBoundingClientRect();
     const st = getComputedStyle(el);
-    if (r.width === 0 || r.height === 0 || st.visibility === 'hidden' || st.display === 'none') continue;
+    if (r.width <= 2 || r.height <= 2 || st.visibility === 'hidden' || st.display === 'none' || st.opacity === '0') continue;  // also skips screen-reader-only text
     const tag = el.tagName.toLowerCase();
     const isField = ['input', 'select', 'textarea'].includes(tag);
     const box = isField && ['checkbox', 'radio'].includes(el.type);
@@ -42,10 +42,11 @@ ELEMENTS_JS = r"""
     const fg = lum(st.color); const bg = bgLum(el);
     const contrast = fg === null ? 21 : (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
     out.push({
-      id: id++, tag, type: el.type || '', text: text.slice(0, 120), clickable,
+      id: id++, tag, type: el.type || '', text: text.replace(/\s+/g, ' ').slice(0, 90), clickable,
       checked: !!el.checked, x: r.x, y: r.y, w: r.width, h: r.height,
       font: parseFloat(st.fontSize), contrast: Math.round(contrast * 100) / 100,
       focusable: el.tabIndex >= 0 && !el.disabled,
+      in_view: r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth,
     });
   }
   return out;
@@ -76,6 +77,7 @@ class Element:
     font: float
     contrast: float
     focusable: bool
+    in_view: bool = True
 
     @property
     def center(self):
@@ -102,11 +104,33 @@ class Element:
         kind = self.visual_kind()
         extra = " [checked]" if self.checked else ""
         shown = self.text if text is None else text
+        if not shown and kind in ("button", "link"):
+            return f"[{self.id}] {kind} (an icon, no text){extra}"
         return f'[{self.id}] {kind} "{shown}"{extra}' + (" (clickable)" if self.clickable else "")
 
 
 def list_elements(page):
     return [Element(**e) for e in page.evaluate(ELEMENTS_JS)]
+
+
+def scroll_state(page):
+    """(more content above?, more content below?)"""
+    return page.evaluate("() => [window.scrollY > 5, window.scrollY + window.innerHeight < document.documentElement.scrollHeight - 5]")
+
+
+ARIA_LIMIT = 6000
+
+
+def element_box(page, el_id):
+    """Scroll the element into view if needed and return its fresh bounding box (or None)."""
+    loc = page.locator(f'[data-at-id="{el_id}"]').first
+    if loc.count() == 0:
+        return None
+    try:
+        loc.scroll_into_view_if_needed(timeout=2000)
+    except Exception:
+        pass
+    return loc.bounding_box()
 
 
 def page_text(page):
@@ -115,7 +139,10 @@ def page_text(page):
 
 def aria_tree(page):
     """What a screen reader exposes: the accessibility tree of the page."""
-    return page.locator("body").aria_snapshot()
+    tree = page.locator("body").aria_snapshot()
+    if len(tree) > ARIA_LIMIT:
+        tree = tree[:ARIA_LIMIT] + "\n... (the page goes on; use jump_to to reach other parts)"
+    return tree
 
 
 def focused_description(page):

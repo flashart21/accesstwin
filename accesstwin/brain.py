@@ -21,11 +21,55 @@ def _schema(actions):
             "thought": {"type": "string", "description": "What you think, in one short sentence, in first person."},
             "action": {"type": "string", "enum": actions},
             "element_id": {"type": "integer", "description": "Element number for click / type_text, else -1."},
-            "text": {"type": "string", "description": "Text to type for type_text, else empty."},
+            "text": {"type": "string", "description": "Text to type for type_text, 'role: name' for jump_to, else empty."},
         },
         "required": ["thought", "action", "element_id", "text"],
         "additionalProperties": False,
     }
+
+
+def ask_json(client, model, system, content, schema, max_tokens=4000):
+    """One Claude call that must answer with JSON matching `schema`. Returns (dict or None, usage)."""
+    response = client.messages.create(
+        model=model,
+        max_tokens=max_tokens,
+        system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+        messages=[{"role": "user", "content": content}],
+        output_config={"effort": config.EFFORT, "format": {"type": "json_schema", "schema": schema}},
+    )
+    usage = (response.usage.input_tokens, response.usage.output_tokens)
+    if response.stop_reason == "refusal":
+        return None, usage
+    text = next((b.text for b in response.content if b.type == "text"), "")
+    try:
+        return json.loads(text), usage
+    except json.JSONDecodeError:
+        return None, usage
+
+
+JUDGE_SCHEMA = {
+    "type": "object",
+    "properties": {"reached": {"type": "boolean"}, "reason": {"type": "string"}},
+    "required": ["reached", "reason"],
+    "additionalProperties": False,
+}
+
+
+def judge(goal, url, title, text, model=None):
+    """Independent check: does this page show that the goal was reached? Returns (bool, reason)."""
+    import anthropic
+
+    data, _ = ask_json(
+        anthropic.Anthropic(), model or config.MODEL,
+        "You check the result of a website test. Say if the page proves that the visitor's goal was reached. "
+        "Be strict: an unrelated page, an error or a page still asking for input means not reached. "
+        "If the site was in safe mode and the form was stopped just before sending, count it as reached "
+        "only if the note says so.",
+        [{"type": "text", "text": f"Goal: {goal}\nURL: {url}\nTitle: {title}\nPage text (start):\n{text[:4000]}"}],
+        JUDGE_SCHEMA, max_tokens=2000)
+    if not data:
+        return False, "Could not check the result."
+    return bool(data["reached"]), data["reason"]
 
 
 class ClaudeBrain:
@@ -46,7 +90,9 @@ class ClaudeBrain:
             "Act like this person would, step by step, one action at a time.\n\n"
             f"{persona.profile}\n\nYour personal details, to use in forms:\n{data}\n\n"
             "Answer with your next action. Use 'done' only when the page clearly confirms the goal is reached. "
-            "Use 'give_up' when this person would really give up, and say why in 'thought'."
+            "Use 'give_up' when this person would really give up, and say why in 'thought'. "
+            "On real websites a safe mode stops forms just before they are sent: if you are told your form "
+            "was stopped by safe mode, the goal is reached, answer 'done'."
         )
 
     def decide(self, perception, history):
@@ -61,22 +107,11 @@ class ClaudeBrain:
             content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                                          "data": base64.standard_b64encode(perception.image).decode()}})
         content.append({"type": "text", "text": prompt})
-        response = self.client.messages.create(
-            model=self.model,
-            max_tokens=4000,
-            system=[{"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}],
-            messages=[{"role": "user", "content": content}],
-            output_config={"effort": config.EFFORT, "format": {"type": "json_schema", "schema": _schema(self.persona.actions)}},
-        )
-        self.usage["input_tokens"] += response.usage.input_tokens
-        self.usage["output_tokens"] += response.usage.output_tokens
-        if response.stop_reason == "refusal":
-            return Action("give_up", thought="(the model declined this step)")
-        text = next((b.text for b in response.content if b.type == "text"), "")
-        try:
-            data = json.loads(text)
-        except json.JSONDecodeError:
-            return Action("give_up", thought="(the model answered something that is not an action)")
+        data, (tin, tout) = ask_json(self.client, self.model, self.system, content, _schema(self.persona.actions))
+        self.usage["input_tokens"] += tin
+        self.usage["output_tokens"] += tout
+        if data is None:
+            return Action("give_up", thought="(the model gave no usable action)")
         if data.get("action") not in self.persona.actions:
             return Action("give_up", thought=f"(invalid action {data.get('action')!r})")
         return Action(data["action"], int(data.get("element_id", -1)), data.get("text", ""), data.get("thought", ""))
@@ -111,6 +146,9 @@ class ScriptedBrain:
         self.usage = {"input_tokens": 0, "output_tokens": 0}
 
     def decide(self, perception, history):
+        last = [s.action_text for s in history[-3:]]
+        if len(last) == 3 and len(set(last)) == 1 and not last[0].startswith("press_tab"):
+            return Action("give_up", thought="I keep doing the same thing and nothing happens.")
         if self.persona.key == "fatima":
             return self._keyboard(perception)
         return self._pointer(perception, history)
