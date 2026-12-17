@@ -88,11 +88,28 @@ class Persona:
             page.mouse.click(x, y)
             miss = "" if hit else f" but your click missed: it landed {self._distance(el, x, y):.0f}px away from it"
             if act.action == "click":
-                return f"you clicked on [{el.id}]{miss}"
+                page.wait_for_timeout(150)
+                return f"you clicked on [{el.id}]{miss}{self._focus_note(page, el.id)}"
             page.keyboard.press("ControlOrMeta+a")
             page.keyboard.type(act.text)
             return f'you clicked on [{el.id}] and typed "{act.text}"{miss}'
         return f"unknown action {act.action}"
+
+    @staticmethod
+    def _focus_note(page, el_id):
+        """Tell the visitor what the click did, like a cursor blinking in a box would."""
+        try:
+            kind = page.evaluate("""() => { const a = document.activeElement; if (!a) return '';
+                const t = (a.type || '').toLowerCase();
+                if (a.tagName === 'TEXTAREA' || a.isContentEditable ||
+                    (a.tagName === 'INPUT' && !['checkbox','radio','button','submit','image','file'].includes(t)))
+                    return 'text'; return ''; }""")
+        except Exception:
+            return ""
+        if kind == "text":
+            return (f"; the cursor is now blinking in this text box. To write in it, use type_text "
+                    f"with element_id {el_id} (clicking it again changes nothing)")
+        return ""
 
     @staticmethod
     def _distance(el, x, y):

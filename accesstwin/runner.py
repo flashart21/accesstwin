@@ -36,6 +36,16 @@ class Visit:
         return self.steps[-1] if self.steps and self.status != "success" else None
 
 
+def _going_in_circles(steps):
+    """A real person stops when nothing they do helps. So do the visitors (and the test costs less)."""
+    last = [s.action_text for s in steps[-10:]]
+    if len(last) >= 4 and len(set(last[-4:])) == 1 and not last[-1].startswith(("press_tab", "press_shift_tab")):
+        return f"Did the same thing four times in a row ({last[-1]}) without getting anywhere, and gave up."
+    if len(last) == 10 and all(a.startswith("scroll") for a in last):
+        return "Scrolled up and down ten times without finding the way, and gave up."
+    return ""
+
+
 def _submit_like(act, perception):
     """Could this action send a form? (pressing Enter or Space, or clicking a button)"""
     if act.action in ("press_enter", "press_space"):
@@ -138,6 +148,10 @@ def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_st
             visit.steps.append(step)
             if on_step:
                 on_step(persona, step)
+            stuck = _going_in_circles(visit.steps)
+            if stuck:
+                visit.status, visit.reason = "blocked", stuck
+                break
             if misses_in_a_row >= 3:
                 visit.status = "blocked"
                 visit.reason = "Missed the same kind of target three times in a row and gave up."

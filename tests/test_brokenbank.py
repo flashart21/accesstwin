@@ -155,3 +155,21 @@ def test_element_ids_stay_unique(browser):
     ids = page.evaluate("[...document.querySelectorAll('[data-at-id]')].map(e => e.dataset.atId)")
     assert len(ids) == len(set(ids)) == 3
     page.close()
+
+
+def test_visitors_stop_going_in_circles():
+    from accesstwin.runner import Step, _going_in_circles
+    steps = lambda *acts: [Step(i, "", a, "") for i, a in enumerate(acts, 1)]
+    assert _going_in_circles(steps("click [15]", "click [15]", "click [15]", "click [15]"))
+    assert not _going_in_circles(steps("press_tab", "press_tab", "press_tab", "press_tab"))
+    assert _going_in_circles(steps(*["scroll_down", "scroll_up"] * 5))
+    assert not _going_in_circles(steps("click [3]", "scroll_down", "click [3]", "scroll_down"))
+
+
+def test_click_in_text_box_says_how_to_type(site, browser):
+    from accesstwin.personas import Persona
+    page = browser.new_page()
+    page.goto(site + "/fixed")
+    page.click("input")
+    assert "type_text" in Persona._focus_note(page, 3)
+    page.close()
