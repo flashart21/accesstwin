@@ -49,27 +49,42 @@ def ask_json(client, model, system, content, schema, max_tokens=4000):
 
 JUDGE_SCHEMA = {
     "type": "object",
-    "properties": {"reached": {"type": "boolean"}, "reason": {"type": "string"}},
-    "required": ["reached", "reason"],
+    "properties": {"reached": {"type": "boolean"}, "evidence": {"type": "string"}, "reason": {"type": "string"}},
+    "required": ["reached", "evidence", "reason"],
     "additionalProperties": False,
 }
 
 
+def _norm(text):
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
 def judge(goal, url, title, text, model=None):
-    """Independent check: does this page show that the goal was reached? Returns (bool, reason)."""
+    """Independent check: does this page show that the goal was reached? Returns (bool, reason).
+    The judge must quote the words of the page that prove it; a quote that is not on the page is refused."""
     import anthropic
 
     data, _ = ask_json(
         anthropic.Anthropic(), model or config.MODEL,
         "You check the result of a website test. Say if the page proves that the visitor's goal was reached. "
         "Be strict: an unrelated page, an error or a page still asking for input means not reached. "
-        "If the site was in safe mode and the form was stopped just before sending, count it as reached "
-        "only if the note says so.",
-        [{"type": "text", "text": f"Goal: {goal}\nURL: {url}\nTitle: {title}\nPage text (start):\n{text[:4000]}"}],
+        "For a goal about finding information, the page must contain that information (or be the page the "
+        "goal names). In 'evidence', copy word for word a short passage (5 to 25 words) of the page text that "
+        "proves it; leave it empty when not reached.",
+        [{"type": "text", "text": f"Goal: {goal}\nURL: {url}\nTitle: {title}\nPage text:\n{text[:12000]}"}],
         JUDGE_SCHEMA, max_tokens=2000)
     if not data:
         return False, "Could not check the result."
-    return bool(data["reached"]), data["reason"]
+    if not data["reached"]:
+        return False, data["reason"]
+    if not evidence_on_page(data["evidence"], title + " " + text):
+        return False, "The judge could not quote the page as proof, so it is not counted as a success."
+    return True, data["reason"] + ' Proof on the page: "' + data["evidence"].strip() + '"'
+
+
+def evidence_on_page(evidence, page_text):
+    quote = _norm(evidence).strip("\"'. ")
+    return len(quote) >= 8 and quote in _norm(page_text)
 
 
 class ClaudeBrain:
@@ -90,6 +105,9 @@ class ClaudeBrain:
             "Act like this person would, step by step, one action at a time.\n\n"
             f"{persona.profile}\n\nYour personal details, to use in forms:\n{data}\n\n"
             "Answer with your next action. Use 'done' only when the page clearly confirms the goal is reached. "
+            "For a task that asks to find information or a page, the goal is reached as soon as the page you "
+            "are on gives that information or is that page: answer 'done' then, do not keep searching for a "
+            "better page. Never fill in or send a form unless the task asks for it. "
             "Use 'give_up' when this person would really give up, and say why in 'thought'. "
             "On real websites a safe mode stops forms just before they are sent: if you are told your form "
             "was stopped by safe mode, the goal is reached, answer 'done'."

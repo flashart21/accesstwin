@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 
 from . import config
-from .site import dismiss_cookies
+from .site import dismiss_cookies, settle
 
 PAGE_SUMMARY_JS = r"""
 () => {
@@ -56,6 +56,7 @@ def summarize(page):
 def discover(page, url, n=4, brain="claude"):
     """Open the page and propose up to n tasks a real visitor would try."""
     page.goto(url)
+    settle(page)
     dismiss_cookies(page)
     info = summarize(page)
     if brain == "claude":

@@ -23,6 +23,35 @@ def dismiss_cookies(page):
     return False
 
 
+def settle(page, max_wait_ms=5000):
+    """Wait until the page has really appeared: many sites show a splash screen or a blank page
+    while scripts load. A visitor would wait a few seconds too."""
+    try:
+        page.wait_for_load_state("load", timeout=8000)
+    except Exception:
+        pass
+    if max_wait_ms > 0:
+        try:
+            page.wait_for_load_state("networkidle", timeout=min(3000, max_wait_ms))
+        except Exception:
+            pass
+    waited = 0
+    while waited < max_wait_ms:
+        try:
+            visible = page.evaluate("""() => { const b = document.body; if (!b) return 0;
+                const st = getComputedStyle(b);
+                if (st.opacity === '0' || st.visibility === 'hidden') return 0;
+                if (document.querySelector('input:not([type=hidden]), textarea, select')) return 999;
+                return b.innerText.trim().length; }""")
+        except Exception:
+            visible = 0
+        if visible > 40:
+            break
+        page.wait_for_timeout(500)
+        waited += 500
+    page.wait_for_timeout(300)
+
+
 def is_local(url):
     host = urlparse(url).hostname or ""
     return host in ("localhost", "127.0.0.1", "0.0.0.0") or host.endswith(".local")
@@ -62,6 +91,7 @@ class SafeMode:
         self.blocked = []  # everything that was stopped, for the record
         self.armed = False  # set by the runner right before a submit-like action
         self.host = ""
+        self.counts = True  # does a stopped send count as "the visitor reached the end"?
 
     def install(self, context):
         context.route("**/*", self._route)
@@ -81,11 +111,12 @@ class SafeMode:
         """Only a send the visitor caused, to the website itself, in the page (not an iframe), counts."""
         if not self.armed or TRACKING.search(req.url):
             return False
-        if _site(urlparse(req.url).hostname) != _site(self.host):
+        host = urlparse(req.url).hostname or ""
+        if _site(host) != _site(self.host):
             return False
         if req.resource_type == "document":
             try:
                 return req.frame.parent_frame is None
             except Exception:
                 return False
-        return req.resource_type in ("xhr", "fetch")
+        return req.resource_type in ("xhr", "fetch") and host == self.host  # not a chat.example.com widget

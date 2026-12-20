@@ -173,3 +173,49 @@ def test_click_in_text_box_says_how_to_type(site, browser):
     page.click("input")
     assert "type_text" in Persona._focus_note(page, 3)
     page.close()
+
+
+def test_scrolling_down_a_long_page_is_normal():
+    from accesstwin.runner import Step, _going_in_circles
+    assert not _going_in_circles([Step(i, "", "scroll_down", "") for i in range(1, 7)])
+
+
+def test_waits_for_splash_screen(browser):
+    from accesstwin.site import settle
+    page = browser.new_page()
+    page.set_content("<body><div id=l>Loading</div><script>setTimeout(() => document.body.innerHTML ="
+                     " '<h1>Admissions</h1><p>' + 'How to apply as a student. '.repeat(5) + '</p>', 1500)</script>")
+    settle(page)
+    assert "Admissions" in page.inner_text("body")
+    page.close()
+
+
+def test_chat_widget_on_a_subdomain_is_not_the_form():
+    from accesstwin.site import SafeMode
+    safe = SafeMode()
+    safe.host, safe.armed = "www.canada.ca", True
+    req = type("R", (), {"url": "https://service1.chat.canada.ca/getWidgetCfg.php", "resource_type": "xhr"})()
+    assert not safe._is_the_form(req)
+    req.url = "https://www.canada.ca/api/apply"
+    assert safe._is_the_form(req)
+
+
+def test_reliability_rules():
+    from accesstwin.brain import evidence_on_page
+    from accesstwin.runner import is_submit_task
+    assert evidence_on_page("It costs  £94.50 to renew", "Online: it costs £94.50 to renew your passport.")
+    assert not evidence_on_page("It costs £50 to renew", "Online: it costs £94.50 to renew your passport.")
+    assert is_submit_task("Create an account") and is_submit_task("Send a message with the contact form")
+    assert not is_submit_task("Find how to apply for a passport")
+
+
+def test_captcha_without_audio_is_found(browser):
+    from accesstwin import audit
+    page = browser.new_page()
+    page.set_content('<form><img src="/captcha.png" alt="Image CAPTCHA" width=120 height=40>'
+                     '<input aria-label="Code"></form>')
+    assert any(i.rule == "captcha-no-alternative" for i in audit.own_checks(page))
+    page.set_content('<form><img src="/captcha.png" alt="Image CAPTCHA" width=120 height=40>'
+                     '<button>Play audio code</button></form>')
+    assert not any(i.rule == "captcha-no-alternative" for i in audit.own_checks(page))
+    page.close()

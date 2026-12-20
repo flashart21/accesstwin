@@ -1,6 +1,6 @@
 Metadata-Version: 2.4
 Name: accesstwin
-Version: 0.6.3
+Version: 0.8.0
 Summary: AI visitors with disabilities test your website in a real browser and tell you where they get stuck.
 License: MIT
 Requires-Python: >=3.10
@@ -97,6 +97,19 @@ accesstwin https://example.org --discover 2 --html report.html --replay reports
 
 The HTML report and the replays are uploaded as the `accesstwin-report` artifact of the run.
 This repository runs the action on its own BrokenBank demo in `.github/workflows/tests.yml`.
+
+## Is it right? The benchmark
+
+AccessTwin is only useful if its verdicts can be trusted, so it is measured on cases whose answer is known:
+BrokenBank (broken and fixed), GOV.UK, Canada.ca, the W3C site and the W3C's own before/after demo.
+
+```bash
+python -m accesstwin.bench --runs 3      # writes bench-results.md and bench-results.json
+```
+
+It reports **false successes** (a barrier hidden: the worst error), **false blocks**, and how often the verdict
+is the same from one run to the next. Every verdict needs proof: a success must quote the page, a block must
+be explained by a barrier found on the page, otherwise the visit is reported as "stuck, cause unclear".
 
 ## Replays
 

@@ -38,6 +38,7 @@ CSS = f"""
 .s-ok {{background: #e7f6ec; color: {GREEN}}}
 .s-ko {{background: #fdecec; color: {RED}}}
 .s-skip {{background: #eef1f7; color: {MUTED}}}
+.s-unclear {{background: #fff6e5; color: #8a5a00}}
 .status b {{display: block; font-size: 15px; margin-bottom: 2px}}
 .score {{background: #fff; border-radius: 18px; padding: 22px 28px; box-shadow: 0 2px 10px #13203b12;
          display: flex; align-items: center; gap: 28px; margin: 8px 0 18px}}
@@ -71,7 +72,7 @@ def visitor_card(persona, state="", detail=""):
     """state: '' (intro), wait, run, ok, ko, skip"""
     c = COLORS.get(persona.key, SUN)
     titles = {"wait": "Waiting", "run": "Visiting now…", "ok": "✅ Succeeded", "ko": "❌ Blocked",
-              "skip": "🚫 Not counted"}
+              "skip": "🚫 Not counted", "unclear": "❔ Stuck, cause unclear"}
     body = (f"<div class='status s-{state}'><b>{titles[state]}</b>{escape(detail)}</div>" if state
             else f"<div class='vtest'>{escape(TESTS.get(persona.key, ''))}</div>")
     return (f"<div class='vcard{"" if state else " intro"}' style='--c:{c}'><div class='vhead'><div class='avatar'>{persona.emoji}</div>"
@@ -80,7 +81,7 @@ def visitor_card(persona, state="", detail=""):
 
 
 def state_of(visit):
-    return {"success": "ok", "refused": "skip"}.get(visit.status, "ko")
+    return {"success": "ok", "refused": "skip", "stuck": "unclear"}.get(visit.status, "ko")
 
 
 def score_box(ok, total, title):

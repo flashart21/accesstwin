@@ -18,10 +18,15 @@ class Issue:
 
 # Which problems block which visitor.
 RELEVANT = {
-    "fatima": {"keyboard-unreachable", "button-name", "label", "link-name", "aria-hidden-focus", "cryptic-error"},
-    "jean": {"color-contrast", "pale-text", "cryptic-error"},
+    "fatima": {"keyboard-unreachable", "button-name", "label", "link-name", "aria-hidden-focus", "cryptic-error",
+               "captcha-no-alternative", "image-alt", "input-image-alt", "role-img-alt", "svg-img-alt",
+               "aria-input-field-name", "aria-command-name", "aria-toggle-field-name", "select-name",
+               "frame-title", "nested-interactive", "scrollable-region-focusable", "focus-order-semantics",
+               "aria-required-children", "aria-required-parent", "aria-valid-attr-value", "duplicate-id-aria"},
+    "jean": {"color-contrast", "pale-text", "cryptic-error", "link-in-text-block", "meta-viewport",
+             "captcha-no-alternative"},
     "karim": {"target-size", "small-target"},
-    "lina": {"cryptic-error", "label"},
+    "lina": {"cryptic-error", "label", "captcha-no-alternative"},
 }
 
 FIXES = {
@@ -35,6 +40,10 @@ FIXES = {
     "small-target": ("A control is smaller than 24 x 24 pixels: hard to hit with a shaky hand.",
                      "Make it at least 24 x 24 px and let the label text toggle it (<label for=...>).",
                      "2.5.8 Target Size (Minimum)"),
+    "captcha-no-alternative": ("A CAPTCHA image has no audio or other alternative: people who cannot see it "
+                               "cannot finish.",
+                               "Offer an audio CAPTCHA or a non-visual check (e.g. an invisible bot check, or "
+                               "an email confirmation).", "1.1.1 Non-text Content"),
     "cryptic-error": ("An error message is technical: it does not say what to change.",
                       "Write the error in plain words and show an example, e.g. \"Write your date like 12/03/1990\".",
                       "3.3.3 Error Suggestion"),
@@ -53,8 +62,29 @@ def hard_to_read(text):
 CRYPTIC = re.compile(r"0x[0-9a-f]+|ERR_|_failed|\w+\(\w+=", re.IGNORECASE)
 
 
+CAPTCHA_JS = """() => {
+  const imgs = [...document.querySelectorAll('img, canvas, iframe')].filter(e => {
+    const t = ((e.alt || '') + ' ' + (e.src || '') + ' ' + (e.id || '') + ' ' + (e.className || '') + ' ' +
+               (e.title || '')).toLowerCase();
+    const r = e.getBoundingClientRect();
+    return t.includes('captcha') && r.width > 2 && r.height > 2 && !t.includes('recaptcha');
+  });
+  if (!imgs.length) return '';
+  const body = document.body.innerText.toLowerCase();
+  const audio = document.querySelector('audio, [aria-label*="audio" i], [title*="audio" i], a[href*="audio" i]');
+  if (audio || body.includes('audio')) return '';
+  return imgs[0].outerHTML.slice(0, 160);
+}"""
+
+
 def own_checks(page):
     issues = []
+    try:
+        captcha = page.evaluate(CAPTCHA_JS)
+    except Exception:
+        captcha = ""
+    if captcha:
+        issues.append(_issue("captcha-no-alternative", captcha))
     for el in page_tools.list_elements(page):
         sel = f'[data-at-id="{el.id}"]'
         snippet = page.locator(sel).first.evaluate("e => e.outerHTML.slice(0, 160)")

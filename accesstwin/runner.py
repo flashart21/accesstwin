@@ -1,5 +1,6 @@
 """Runs each visitor on a website: perceive -> decide -> act, until success, giving up or the step limit."""
 
+import re
 from contextlib import contextmanager
 from urllib.parse import urlparse
 from dataclasses import dataclass, field
@@ -8,7 +9,7 @@ from playwright.sync_api import sync_playwright
 
 from . import audit, config
 from .brain import BRAINS, judge
-from .site import SafeMode, dismiss_cookies, is_local, refused_by_site
+from .site import SafeMode, dismiss_cookies, is_local, refused_by_site, settle
 from .personas import ALL
 
 
@@ -36,25 +37,50 @@ class Visit:
         return self.steps[-1] if self.steps and self.status != "success" else None
 
 
+SUBMIT_TASK = re.compile(r"\b(sign ?up|register|create|subscribe|send|submit|contact form|fill|book|order|"
+                         r"buy|apply online|log ?in|enrol|enroll|request|report)\b", re.I)
+
+
+def is_submit_task(task):
+    """Does the task end by sending a form (create an account, send a message)? Otherwise it is about
+    finding something, and only the judge can say it is done."""
+    task = (task or "").strip()
+    if re.match(r"(find|look|locate|check|read|learn|see|get|discover|what|where|when|how|which)\b", task, re.I):
+        return bool(re.search(r"\b(and|then) (send|submit|fill|register|sign)", task, re.I))
+    return bool(SUBMIT_TASK.search(task))
+
+
 def _going_in_circles(steps):
     """A real person stops when nothing they do helps. So do the visitors (and the test costs less)."""
     last = [s.action_text for s in steps[-10:]]
-    if len(last) >= 4 and len(set(last[-4:])) == 1 and not last[-1].startswith(("press_tab", "press_shift_tab")):
+    if len(last) >= 4 and len(set(last[-4:])) == 1 and not last[-1].startswith(("press_tab", "press_shift_tab", "scroll")):
         return f"Did the same thing four times in a row ({last[-1]}) without getting anywhere, and gave up."
     if len(last) == 10 and all(a.startswith("scroll") for a in last):
         return "Scrolled up and down ten times without finding the way, and gave up."
     return ""
 
 
-def _submit_like(act, perception):
-    """Could this action send a form? (pressing Enter or Space, or clicking a button)"""
+IN_FORM_JS = """sel => { const e = sel ? document.querySelector(sel) : document.activeElement;
+    return !!(e && e.closest && e.closest('form, [role=form]')); }"""
+
+
+def _submit_like(page, act, perception):
+    """Could this action send a form? Pressing Enter or Space, or clicking a button, inside a form.
+    (A chat widget or a tracker that sends data when you press a key is not "sending the form".)"""
     if act.action in ("press_enter", "press_space"):
-        return True
-    if act.action == "click":
+        sel = None
+    elif act.action == "click":
         el = perception.elements.get(act.element_id)
-        return el is not None and (el.tag == "button" or (el.tag == "input" and el.type in ("submit", "image"))
-                                   or (el.tag not in ("a", "input", "select", "textarea") and el.clickable))
-    return False
+        if el is None or not (el.tag == "button" or (el.tag == "input" and el.type in ("submit", "image"))
+                              or (el.tag not in ("a", "input", "select", "textarea") and el.clickable)):
+            return False
+        sel = f'[data-at-id="{el.id}"]'
+    else:
+        return False
+    try:
+        return page.evaluate(IN_FORM_JS, sel)
+    except Exception:
+        return False
 
 
 def describe(act):
@@ -94,18 +120,21 @@ def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_st
     context = b.new_context(viewport={"width": 1000, "height": 800}, locale="en-US")
     local = is_local(url)
     safe_mode = SafeMode() if (safe if safe is not None else not local) else None
+    if safe_mode and not is_submit_task(task):
+        safe_mode.counts = False  # finding information: a stopped request never means "done"
     if safe_mode:
         safe_mode.install(context)
     page = context.new_page()
     misses_in_a_row = 0
     try:
         page.goto(url)
+        settle(page)
         dismiss_cookies(page)
         for number in range(1, (max_steps or config.MAX_STEPS) + 1):
             if _shows(page, success_text):
                 visit.status, visit.reason = "success", f'The page shows "{success_text}".'
                 break
-            if safe_mode and safe_mode.stopped:
+            if safe_mode and safe_mode.counts and safe_mode.stopped:
                 visit.status = "success"
                 visit.reason = ("Reached the end of the form and sent it (stopped by safe mode: nothing was sent). "
                                 f"Stopped request: {safe_mode.stopped[0]}")
@@ -132,16 +161,15 @@ def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_st
                 break
             if safe_mode:
                 safe_mode.host = urlparse(page.url).hostname or ""
-                safe_mode.armed = _submit_like(act, perception)
+                safe_mode.armed = _submit_like(page, act, perception)
+            before_url = page.url
             outcome = persona.execute(page, act, perception)
-            try:
-                page.wait_for_load_state(timeout=8000)
-            except Exception:
-                pass
-            page.wait_for_timeout(250)
+            settle(page, max_wait_ms=3000 if act.action in ("click", "press_enter", "press_space") else 0)
+            if page.url != before_url:  # a new page may show its own cookie banner
+                dismiss_cookies(page)
             if safe_mode:
                 safe_mode.armed = False
-            if safe_mode and safe_mode.stopped:
+            if safe_mode and safe_mode.counts and safe_mode.stopped:
                 outcome += f" (safe mode stopped the form: {safe_mode.stopped[0]})"
             misses_in_a_row = misses_in_a_row + 1 if "missed" in outcome else 0
             step = Step(number, act.thought, describe(act), outcome, _shot(page), persona.last)
@@ -159,10 +187,16 @@ def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_st
         else:
             visit.status = "out_of_steps"
             visit.reason = f"Still not finished after {len(visit.steps)} steps."
-        if visit.status == "out_of_steps" and (_shows(page, success_text) or (safe_mode and safe_mode.stopped)):
+        if visit.status == "out_of_steps" and (_shows(page, success_text) or (safe_mode and safe_mode.counts and safe_mode.stopped)):
             visit.status, visit.reason = "success", "Finished on the last step."
         if visit.status not in ("success", "refused"):
             visit.issues = audit.audit_page(page, persona_key)
+            relevant = audit.RELEVANT.get(persona_key, set())
+            if visit.status in ("blocked", "out_of_steps") and not any(i.rule in relevant for i in visit.issues):
+                visit.status = "stuck"
+                visit.reason = ("Got stuck, but no accessibility barrier for this visitor was found on the page "
+                                "where they stopped: the task may be unclear or the site confusing. "
+                                f"Visitor's words: {visit.reason}")
     except Exception as exc:  # keep the other visitors running
         visit.status = "error"
         text = str(exc)

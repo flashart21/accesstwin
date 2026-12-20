@@ -5,7 +5,7 @@ from .audit import RELEVANT
 SAME_AS = {"color-contrast": "pale-text", "target-size": "small-target"}
 
 LABEL = {"success": "✅ Succeeded", "blocked": "❌ Blocked", "out_of_steps": "⚠️ Ran out of steps", "error": "⚠️ Error",
-         "refused": "🚫 Site refused the test browser"}
+         "refused": "🚫 Site refused the test browser", "stuck": "❔ Stuck, cause unclear"}
 
 
 def score(visits):
