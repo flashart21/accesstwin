@@ -209,6 +209,18 @@ def test_reliability_rules():
     assert not is_submit_task("Find how to apply for a passport")
 
 
+def test_evidence_tolerates_formatting_but_not_inventions():
+    from accesstwin.brain import evidence_on_page
+
+    page = "Bank holidays\nThe next bank holiday in England and Wales is\n25 December\nChristmas Day"
+    assert evidence_on_page("The next bank holiday in England and Wales is 25 December", page)  # line breaks
+    assert evidence_on_page("\u201cThe next bank holiday\u201d \u2026 25 December Christmas Day", page)  # quotes, cut
+    assert evidence_on_page("Bank holidays: the next bank holiday in England and Wales is 25 December.", page)
+    assert evidence_on_page("the next bank holiday in England and Wales is 25 December, Boxing Day", page)  # edge
+    assert not evidence_on_page("The next bank holiday in England and Wales is 26 December", page)  # wrong date
+    assert not evidence_on_page("Passports cost 102 pounds when you renew online", page)  # invented
+
+
 def test_captcha_without_audio_is_found(browser):
     from accesstwin import audit
     page = browser.new_page()
@@ -218,4 +230,107 @@ def test_captcha_without_audio_is_found(browser):
     page.set_content('<form><img src="/captcha.png" alt="Image CAPTCHA" width=120 height=40>'
                      '<button>Play audio code</button></form>')
     assert not any(i.rule == "captcha-no-alternative" for i in audit.own_checks(page))
+    page.close()
+
+
+def test_karim_tremor_follows_the_wcag_target_size():
+    from accesstwin.page_tools import Element
+    from accesstwin.personas import Karim
+
+    def hits(size, seed):
+        el = Element(1, "input", "checkbox", "", True, False, 100, 100, size, size, 16, 21, True)
+        x, y = Karim(seed=seed).click_point(el)
+        return el.x <= x <= el.x + el.w and el.y <= y <= el.y + el.h
+
+    assert all(hits(24, s) for s in range(300))  # WCAG 2.5.8 minimum size: always hit
+    assert not any(hits(9, s) for s in range(300))  # the BrokenBank checkbox: never hit
+
+
+def test_a_network_hiccup_is_retried():
+    from accesstwin.site import open_page
+
+    class FlakyPage:
+        calls = 0
+
+        def goto(self, url, timeout=0):
+            self.calls += 1
+            if self.calls < 3:
+                raise RuntimeError("Page.goto: net::ERR_NAME_NOT_RESOLVED at " + url)
+            return "ok"
+
+        def wait_for_timeout(self, ms):
+            pass
+
+    page = FlakyPage()
+    assert open_page(page, "https://www.example.org") == "ok" and page.calls == 3
+    page = FlakyPage()
+    try:
+        open_page(page, "http://127.0.0.1:5001")  # the local demo is not running: say so at once
+        raise AssertionError("expected an error")
+    except RuntimeError:
+        assert page.calls == 1
+
+
+def test_cookie_banner_is_refused_rather_than_accepted(browser):
+    from accesstwin.site import dismiss_cookies
+    page = browser.new_page()
+    page.set_content('<div id=b><button onclick="document.title=\'accepted\'">Accept additional cookies</button>'
+                     '<button onclick="document.title=\'rejected\'">Reject additional cookies</button></div>')
+    assert dismiss_cookies(page) and page.title() == "rejected"
+    page.close()
+
+
+def test_a_click_on_something_covering_the_target_is_a_miss(browser):
+    from accesstwin.personas import Persona
+    page = browser.new_page(viewport={"width": 800, "height": 600})
+    page.set_content('<body style="margin:0">'
+                     '<label for=c data-at-id=1 style="position:absolute;left:0;top:0;width:200px;height:40px">'
+                     'I accept</label><input type=checkbox id=c data-at-id=2 style="position:absolute;left:210px;top:10px">'
+                     '<a href="#y" data-at-id=3 style="position:absolute;left:0;top:450px;width:200px;height:40px">'
+                     'Passport fees</a>'
+                     '<div style="position:fixed;left:0;right:0;bottom:0;height:200px;background:#eee">Cookies</div>')
+    assert Persona._landed_on(page, 2, 215, 15) == "hit"  # on the checkbox
+    assert Persona._landed_on(page, 2, 50, 20) == "hit"  # on its label: it ticks the box too
+    where = Persona._landed_on(page, 3, 50, 470)  # the link is under a cookie banner
+    assert where != "hit" and "Cookies" in where
+    assert Persona._landed_on(page, 2, 500, 100) == "an empty part of the page"
+    page.close()
+
+
+def test_jumping_to_different_places_is_not_going_in_circles():
+    from accesstwin.personas import Action
+    from accesstwin.runner import Step, _going_in_circles, describe
+
+    targets = ["textbox: Name", "button: submit", "textbox: Email", "radio: Central Park"]
+    steps = [Step(i, "", describe(Action("jump_to", text=t)), "") for i, t in enumerate(targets)]
+    assert not _going_in_circles(steps)
+    steps = [Step(i, "", describe(Action("jump_to", text="button: submit")), "") for i in range(4)]
+    assert _going_in_circles(steps)
+
+
+def test_a_covered_target_is_reported_as_covered_not_as_a_miss(browser):
+    from accesstwin import page_tools
+    from accesstwin.personas import Action, Lina
+    page = browser.new_page(viewport={"width": 800, "height": 600})
+    page.set_content('<a href="#go" style="position:absolute;left:10px;top:400px;padding:10px">Get a passport</a>'
+                     '<div style="position:fixed;left:0;right:0;bottom:0;height:300px;background:#fff">'
+                     'Help us improve this site</div>')
+    els = {e.text: e for e in page_tools.list_elements(page)}
+    lina = Lina()
+    outcome = lina.execute(page, Action("click", els["Get a passport"].id),
+                           type("P", (), {"elements": {e.id: e for e in els.values()}})())
+    assert "is on top of it" in outcome and "missed" not in outcome
+    page.close()
+
+
+def test_fatima_chooses_in_a_drop_down_list_with_the_arrows(browser):
+    from accesstwin.personas import Action, Fatima
+    page = browser.new_page()
+    page.set_content('<label>City <select><option>Pick one</option><optgroup label="R"><option>Rabat</option>'
+                     '</optgroup><optgroup label="T"><option>Toronto</option></optgroup></select></label>')
+    f = Fatima()
+    f.jump_to(page, "combobox: City")
+    assert 'current choice: "Rabat"' in f._execute(page, Action("press_down"))
+    assert 'current choice: "Toronto"' in f._execute(page, Action("press_down"))
+    assert 'current choice: "Rabat"' in f._execute(page, Action("press_up"))
     page.close()

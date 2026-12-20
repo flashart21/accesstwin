@@ -1,2 +1,0 @@
-[console_scripts]
-accesstwin = accesstwin.__main__:main

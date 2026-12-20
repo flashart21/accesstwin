@@ -6,4 +6,9 @@ venv/
 .pytest_cache/
 reports/
 .DS_Store
-bench-results.*
+bench-results*
+*.egg-info/
+study/*.html
+study/replays/
+study/*.log
+bench-*.log

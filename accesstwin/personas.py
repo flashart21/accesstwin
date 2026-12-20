@@ -6,10 +6,26 @@ from dataclasses import dataclass, field
 
 from . import page_tools
 
-KEYBOARD_ACTIONS = ["press_tab", "press_shift_tab", "press_enter", "press_space", "type_text", "jump_to", "done", "give_up"]
+KEYBOARD_ACTIONS = ["press_tab", "press_shift_tab", "press_enter", "press_space", "press_down", "press_up",
+                    "type_text", "jump_to", "done", "give_up"]
 POINTER_ACTIONS = ["click", "type_text", "press_enter", "scroll_down", "scroll_up", "done", "give_up"]
 ROTOR_ROLES = ("link", "button", "textbox", "searchbox", "checkbox", "radio", "combobox", "heading")
 MAX_SEEN = 120
+
+
+LANDED_JS = """([x, y, id]) => {
+    const target = document.querySelector(`[data-at-id="${id}"]`);
+    const under = document.elementFromPoint(x, y);
+    if (!target || !under) return 'the edge of the window';
+    if (under === target || target.contains(under)) return 'hit';
+    const label = under.closest('label');
+    if (label && label.control === target) return 'hit';
+    const words = (under.innerText || under.getAttribute('aria-label') || '').trim().replace(/\\s+/g, ' ');
+    const kind = {A: 'a link', BUTTON: 'a button', INPUT: 'a form field', IMG: 'a picture', LABEL: 'a label'}[under.tagName];
+    if (kind) return words ? `${kind} "${words.slice(0, 40)}"` : kind;
+    if (!words || under === document.body || under === document.documentElement) return 'an empty part of the page';
+    return `the text "${words.slice(0, 40)}${words.length > 40 ? '…' : ''}"`;
+}"""
 
 
 @dataclass
@@ -82,11 +98,18 @@ class Persona:
             if box:  # the page may have moved: aim at where the element is now
                 el.x, el.y, el.w, el.h = box["x"], box["y"], box["width"], box["height"]
             x, y = self.click_point(el)
-            hit = el.x <= x <= el.x + el.w and el.y <= y <= el.y + el.h
+            landed = self._landed_on(page, el.id, x, y)
+            hit = landed == "hit"
             self.last = {"shot": page.screenshot(type="jpeg", quality=70), "point": (x, y),
                          "box": (el.x, el.y, el.w, el.h), "hit": hit}
             page.mouse.click(x, y)
-            miss = "" if hit else f" but your click missed: it landed {self._distance(el, x, y):.0f}px away from it"
+            off = self._distance(el, x, y)
+            if hit:
+                miss = ""
+            elif off < 0.5:  # aimed right, but something lies on top of the element
+                miss = f" but your click did not reach it: {landed} is on top of it (close or move that first)"
+            else:
+                miss = f" but your click missed: it landed {max(1, round(off))}px away from it, on {landed}"
             if act.action == "click":
                 page.wait_for_timeout(150)
                 return f"you clicked on [{el.id}]{miss}{self._focus_note(page, el.id)}"
@@ -94,6 +117,15 @@ class Persona:
             page.keyboard.type(act.text)
             return f'you clicked on [{el.id}] and typed "{act.text}"{miss}'
         return f"unknown action {act.action}"
+
+    @staticmethod
+    def _landed_on(page, el_id, x, y):
+        """What is really under the pointer: 'hit' when it is the element, a part of it or its <label>;
+        otherwise a short description of what the click falls on (a cookie banner, the page background...)."""
+        try:
+            return page.evaluate(LANDED_JS, [x, y, el_id])
+        except Exception:
+            return "hit"
 
     @staticmethod
     def _focus_note(page, el_id):
@@ -126,7 +158,8 @@ class Fatima(Persona):
     profile = (
         "You are Fatima, 34, blind since birth. You use a screen reader and only the keyboard: "
         "Tab moves to the next element, Shift+Tab to the previous one, Enter activates buttons and links, "
-        "Space ticks checkboxes, and you can type into the focused text field. Like any screen reader user, "
+        "Space ticks checkboxes, the Down and Up arrows change the choice in a drop-down list or a group of "
+        "radio buttons, and you can type into the focused text field. Like any screen reader user, "
         "you can also open the list of links, buttons, fields and headings and jump straight to one "
         "(jump_to, with text like 'link: Contact' or 'button: Search'); unnamed elements are not in that list. "
         "You cannot see the screen or use a mouse. You only know what the screen reader announces. "
@@ -154,7 +187,10 @@ class Fatima(Persona):
         return outcome
 
     def _execute(self, page, act):
-        keys = {"press_tab": "Tab", "press_shift_tab": "Shift+Tab", "press_enter": "Enter", "press_space": "Space"}
+        keys = {"press_tab": "Tab", "press_shift_tab": "Shift+Tab", "press_enter": "Enter", "press_space": "Space",
+                "press_down": "ArrowDown", "press_up": "ArrowUp"}
+        if act.action in ("press_down", "press_up") and self._step_select(page, 1 if act.action == "press_down" else -1):
+            return f"you pressed {keys[act.action]}; focus is now on: {page_tools.focused_description(page)}"
         if act.action in keys:
             page.keyboard.press(keys[act.action])
             return f"you pressed {keys[act.action]}; focus is now on: {page_tools.focused_description(page)}"
@@ -167,6 +203,21 @@ class Fatima(Persona):
             page.keyboard.type(act.text)
             return f'you typed "{act.text}" into: {page_tools.focused_description(page)}'
         return f"you cannot do {act.action} with a keyboard"
+
+    @staticmethod
+    def _step_select(page, delta):
+        """Arrow keys on a closed drop-down list choose the next option and fire 'change', as with a screen
+        reader on Windows (headless Chromium on a Mac would open the list instead)."""
+        try:
+            return page.evaluate("""d => { const e = document.activeElement;
+                if (!e || e.tagName !== 'SELECT') return false;
+                const i = Math.max(0, Math.min(e.options.length - 1, e.selectedIndex + d));
+                if (i !== e.selectedIndex) { e.selectedIndex = i;
+                    e.dispatchEvent(new Event('input', {bubbles: true}));
+                    e.dispatchEvent(new Event('change', {bubbles: true})); }
+                return true; }""", delta)
+        except Exception:
+            return False
 
     @staticmethod
     def jump_to(page, target):
@@ -249,7 +300,10 @@ class Karim(Persona):
         "If the same click misses three times, you give up."
     )
     data = {"full name": "Karim Benali", "email": "karim.b@example.com", "date of birth": "1972-11-20"}
-    tremor = (5.0, 11.0)  # pixels: each click lands this far from the aimed point, in a random direction
+    # Each click lands this far from the aimed point, in a random direction. Calibrated on WCAG 2.5.8:
+    # a 24 x 24 px target is always hit (11 < 12), a target under 9 x 9 px is never hit (7.5 > 4.5 * sqrt 2 = 6.4).
+    # A real tremor sometimes gets lucky, but a verdict that changes from one run to the next is useless.
+    tremor = (7.5, 11.0)
 
     def click_point(self, el):
         x, y = el.center

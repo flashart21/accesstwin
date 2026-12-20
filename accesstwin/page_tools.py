@@ -140,7 +140,18 @@ def page_text(page):
 
 def aria_tree(page):
     """What a screen reader exposes: the accessibility tree of the page."""
-    tree = page.locator("body").aria_snapshot()
+    tree = ""
+    for _ in range(3):  # the page may be in the middle of loading the next one: wait and try again
+        try:
+            tree = page.locator("body").aria_snapshot(timeout=5000)
+            break
+        except Exception:
+            try:
+                page.wait_for_load_state("load", timeout=5000)
+            except Exception:
+                pass
+    if not tree:
+        return "(the page is still loading: nothing can be read yet)"
     if len(tree) > ARIA_LIMIT:
         tree = tree[:ARIA_LIMIT] + "\n... (the page goes on; use jump_to to reach other parts)"
     return tree
@@ -151,5 +162,16 @@ def focused_description(page):
     focused = page.locator(":focus")
     if focused.count() == 0:
         return "nothing is focused (you are at the top of the page)"
-    snap = focused.first.aria_snapshot().strip()
+    try:
+        snap = focused.first.aria_snapshot(timeout=5000).strip()
+    except Exception:  # the focused element went away (the page changed)
+        return "nothing is focused (the page has just changed)"
+    try:  # a drop-down list: a screen reader says its current choice, whatever the option list looks like
+        chosen = page.evaluate("""() => { const e = document.activeElement;
+            return e && e.tagName === 'SELECT' && e.selectedOptions.length ? e.selectedOptions[0].text.trim() : null; }""")
+    except Exception:
+        chosen = None
+    if chosen is not None:
+        first = snap.splitlines()[0] if snap else "- combobox"
+        return f'{first} current choice: "{chosen}" (Down and Up arrows change it)'
     return snap or "an element with no name and no role"

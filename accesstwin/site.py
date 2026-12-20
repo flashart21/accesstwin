@@ -3,23 +3,32 @@
 import re
 from urllib.parse import urlparse
 
-COOKIE_WORDS = re.compile(
-    r"^(accept( all)?( cookies)?|allow( all)?( cookies)?|agree|i agree|got it|ok(ay)?|"
-    r"j'accepte|tout accepter|accepter( tout)?|aceptar( todo)?|alle akzeptieren|akzeptieren)$", re.I)
+# Refusing is tried first: it is the private choice, and the page looks the same afterwards.
+COOKIE_REFUSE = re.compile(
+    r"^(reject|refuse|decline|deny)( all| additional| optional| non-essential)?( cookies)?$|"
+    r"^(use |accept )?(only )?(necessary|essential|required) cookies( only)?$|^continue without accepting$|"
+    r"^(tout )?refuser( tout)?$|^continuer sans accepter$|^rechazar( todo)?$|^alle ablehnen$", re.I)
+COOKIE_ACCEPT = re.compile(
+    r"^(accept|allow)( all| additional)?( cookies)?$|^(agree|i agree|got it|ok(ay)?|understood)$|"
+    r"^(j'accepte|tout accepter|accepter( tout)?|aceptar( todo)?|alle akzeptieren|akzeptieren)$", re.I)
 
 
 def dismiss_cookies(page):
     """Close a cookie banner if there is one, so every visitor starts from the real page.
     (A banner that is hard to close is an accessibility problem too, but it is not what we test here.)"""
-    for role in ("button", "link"):
-        try:
-            loc = page.get_by_role(role, name=COOKIE_WORDS)
-            if loc.count():
-                loc.first.click(timeout=2000)
-                page.wait_for_timeout(400)
-                return True
-        except Exception:
-            continue
+    for words in (COOKIE_REFUSE, COOKIE_ACCEPT):
+        for role in ("button", "link"):
+            try:
+                loc = page.get_by_role(role, name=words)
+                if loc.count() and loc.first.is_visible():
+                    loc.first.click(timeout=2000)
+                    page.wait_for_timeout(400)
+                    hide = page.get_by_role("button", name=re.compile(r"^hide (this )?(cookie )?message$", re.I))
+                    if hide.count() and hide.first.is_visible():  # GOV.UK style: "You've rejected... Hide"
+                        hide.first.click(timeout=2000)
+                    return True
+            except Exception:
+                continue
     return False
 
 
@@ -52,6 +61,23 @@ def settle(page, max_wait_ms=5000):
     page.wait_for_timeout(300)
 
 
+NETWORK_ERROR = re.compile(r"net::ERR_(NAME_NOT_RESOLVED|CONNECTION_\w+|INTERNET_DISCONNECTED|NETWORK_CHANGED|"
+                           r"TIMED_OUT|ADDRESS_UNREACHABLE|SSL_PROTOCOL_ERROR|HTTP2_PROTOCOL_ERROR|EMPTY_RESPONSE)|"
+                           r"Timeout \d+ms exceeded")
+
+
+def open_page(page, url, attempts=4, wait_ms=(2000, 6000, 15000)):
+    """page.goto, but a short network hiccup (DNS, reset connection, slow first byte) is retried:
+    one lost packet must not turn a whole visit into an error."""
+    for attempt in range(attempts):
+        try:
+            return page.goto(url, timeout=45000)
+        except Exception as exc:
+            if attempt == attempts - 1 or not NETWORK_ERROR.search(str(exc)) or is_local(url):
+                raise
+            page.wait_for_timeout(wait_ms[min(attempt, len(wait_ms) - 1)])
+
+
 def is_local(url):
     host = urlparse(url).hostname or ""
     return host in ("localhost", "127.0.0.1", "0.0.0.0") or host.endswith(".local")
@@ -62,7 +88,8 @@ TRACKING = re.compile(r"analytics|collect|track|beacon|telemetry|metrics|pixel|g
 
 BLOCK_PAGE = re.compile(r"access denied|you don.t have permission to access|attention required|"
                         r"verify (that )?you are (a )?human|are you a robot|just a moment|captcha|"
-                        r"request (was )?blocked|unusual traffic", re.I)
+                        r"request (was )?(blocked|rejected)|the requested url was rejected|url you requested has been blocked|"
+                        r"^403 forbidden|unusual traffic", re.I)
 
 
 def _site(host):

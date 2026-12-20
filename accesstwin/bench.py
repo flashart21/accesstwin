@@ -12,6 +12,7 @@ Two numbers matter most:
 
 import argparse
 import json
+import re
 import threading
 import time
 from dataclasses import dataclass, field
@@ -21,6 +22,7 @@ from . import __version__, runner
 from .personas import ALL
 
 EVERYONE = list(ALL)
+NETWORK = re.compile(r"APIConnection|APITimeout|Cannot open|did not answer|Overloaded|RateLimit", re.I)
 
 
 @dataclass
@@ -32,6 +34,7 @@ class Case:
     success: str = ""
     why: str = ""
     rules: dict = field(default_factory=dict)  # persona -> rule that must explain the block
+    visitors: tuple = ()  # only these visitors (default: everyone)
 
 
 def _all(value):
@@ -58,6 +61,14 @@ CASES = [
     Case("w3c-bad-before", "https://www.w3.org/WAI/demos/bad/before/home.html",
          "Find the ticket prices on the tickets page", _all("any"),
          why="W3C's official demo: the INACCESSIBLE version. Not scored per visitor; compared with 'after'."),
+    # The survey form of the same demo. Only Fatima's answer was checked by hand: the 'before' text fields
+    # have no label at all, a screen reader announces "edit text" for each of them.
+    Case("w3c-survey-before", "https://www.w3.org/WAI/demos/bad/before/survey.html",
+         "Answer the city parks survey and send it", {"fatima": "blocked"},
+         why="W3C demo, INACCESSIBLE survey: unlabeled fields.", rules={"fatima": "label"}, visitors=("fatima",)),
+    Case("w3c-survey-after", "https://www.w3.org/WAI/demos/bad/after/survey.html",
+         "Answer the city parks survey and send it", {"fatima": "success"},
+         why="W3C demo, ACCESSIBLE survey (sending is stopped by safe mode).", visitors=("fatima",)),
 ]
 
 
@@ -115,13 +126,18 @@ def main(argv=None):
             for case in cases:
                 url = case.url.format(local=local)
                 for run in range(1, args.runs + 1):
-                    for p in visitors:
+                    for p in [v for v in visitors if not case.visitors or v in case.visitors]:
                         v = runner.run_visit(b, url, case.task, p, brain, case.success, seed=run * 7)
+                        if v.status == "error" and NETWORK.search(v.reason):  # the network, not the site
+                            time.sleep(30)
+                            v = runner.run_visit(b, url, case.task, p, brain, case.success, seed=run * 7)
                         label, ok = verdict(case, p, v)
                         rows.append({"case": case.key, "run": run, "visitor": p, "expected": case.expect.get(p),
                                      "status": v.status, "verdict": label, "steps": len(v.steps),
                                      "reason": v.reason[:300], "rules": sorted({i.rule for i in v.issues}),
-                                     "tokens": v.usage})
+                                     "tokens": v.usage, "final_url": v.final_url,
+                                     "trail": [] if ok else [f"{s.number}. {s.thought} | {s.action_text} -> "
+                                                             f"{s.outcome}"[:400] for s in v.steps]})
                         mark = {True: "OK  ", False: "FAIL", None: "--  "}[ok]
                         print(f"{mark} {case.key:18} run {run} {p:7} {v.status:12} {label:13} {v.reason[:70]}",
                               flush=True)
@@ -138,10 +154,12 @@ def main(argv=None):
 
 
 def summarize(rows):
-    scored = [r for r in rows if r["verdict"] not in ("info", "refused")]
+    # A visit that failed because of the network or the API says nothing about AccessTwin's judgement:
+    # it is counted apart (errors), not as a wrong verdict.
+    scored = [r for r in rows if r["verdict"] not in ("info", "refused", "error")]
     count = lambda v: sum(r["verdict"] == v for r in scored)
     stable = {}
-    for r in rows:
+    for r in (r for r in rows if r["verdict"] != "error"):
         stable.setdefault((r["case"], r["visitor"]), set()).add(r["status"])
     tokens_in = sum(r["tokens"].get("input_tokens", 0) for r in rows)
     tokens_out = sum(r["tokens"].get("output_tokens", 0) for r in rows)
@@ -149,7 +167,7 @@ def summarize(rows):
         "scored_visits": len(scored), "correct": count("correct"),
         "accuracy": round(count("correct") / len(scored), 3) if scored else None,
         "false_success": count("false-success"), "false_block": count("false-block"),
-        "wrong_cause": count("wrong-cause"), "errors": count("error"),
+        "wrong_cause": count("wrong-cause"), "errors": sum(r["verdict"] == "error" for r in rows),
         "refused": sum(r["verdict"] == "refused" for r in rows),
         "same_verdict_every_run": round(sum(len(s) == 1 for s in stable.values()) / len(stable), 3) if stable else None,
         "tokens_in": tokens_in, "tokens_out": tokens_out,
@@ -163,7 +181,7 @@ def as_markdown(summary, rows):
              f"(**{(s['accuracy'] or 0):.0%}**)",
              f"- False successes (a barrier hidden): **{s['false_success']}**",
              f"- False blocks (stuck on a page that works): **{s['false_block']}**",
-             f"- Blocked for the wrong reason: {s['wrong_cause']} · errors: {s['errors']} · "
+             f"- Blocked for the wrong reason: {s['wrong_cause']} · errors (network/API, not scored): {s['errors']} · "
              f"refused by the site: {s['refused']}",
              f"- Same verdict on every run: {(s['same_verdict_every_run'] or 0):.0%}",
              f"- Tokens: {s['tokens_in']} in, {s['tokens_out']} out", "",

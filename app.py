@@ -1,8 +1,18 @@
 """AccessTwin web interface. Run:  python -m streamlit run app.py"""
 
 import os
+import sys
 
 import streamlit as st
+
+try:
+    import playwright  # noqa: F401
+except ImportError:  # usually: Streamlit was started from another Python (Anaconda) than the project venv
+    st.error("Playwright is not installed in the Python that runs this app "
+             f"(`{sys.executable}`). Start the app from the project environment:\n\n"
+             "```\nsource .venv/bin/activate\npip install -r requirements.txt\n"
+             "python -m playwright install chromium\npython -m streamlit run app.py\n```")
+    st.stop()
 
 from accesstwin import html_report, replay, report, runner, ui
 from accesstwin.personas import ALL

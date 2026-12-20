@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 
 from . import audit, config
 from .brain import BRAINS, judge
-from .site import SafeMode, dismiss_cookies, is_local, refused_by_site, settle
+from .site import SafeMode, dismiss_cookies, is_local, open_page, refused_by_site, settle
 from .personas import ALL
 
 
@@ -31,6 +31,7 @@ class Visit:
     reason: str = ""
     issues: list = field(default_factory=list)
     usage: dict = field(default_factory=dict)
+    final_url: str = ""
 
     @property
     def blocked_step(self):
@@ -50,10 +51,14 @@ def is_submit_task(task):
     return bool(SUBMIT_TASK.search(task))
 
 
+LOOKING_AROUND_LIMIT = 14
+MAX_REJECTED = 2
+
+
 def _going_in_circles(steps):
     """A real person stops when nothing they do helps. So do the visitors (and the test costs less)."""
     last = [s.action_text for s in steps[-10:]]
-    if len(last) >= 4 and len(set(last[-4:])) == 1 and not last[-1].startswith(("press_tab", "press_shift_tab", "scroll")):
+    if len(last) >= 4 and len(set(last[-4:])) == 1 and not last[-1].startswith(("press_tab", "press_shift_tab", "press_down", "press_up", "scroll")):
         return f"Did the same thing four times in a row ({last[-1]}) without getting anywhere, and gave up."
     if len(last) == 10 and all(a.startswith("scroll") for a in last):
         return "Scrolled up and down ten times without finding the way, and gave up."
@@ -89,6 +94,8 @@ def describe(act):
         return f"{act.action} [{act.element_id}]{extra}"
     if act.action == "type_text":
         return f'type "{act.text}"'
+    if act.action == "jump_to":
+        return f'jump_to "{act.text}"'
     return act.action
 
 
@@ -126,8 +133,10 @@ def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_st
         safe_mode.install(context)
     page = context.new_page()
     misses_in_a_row = 0
+    rejected = 0  # times the visitor said "done" and the check said "not yet"
+    looking_around = 0  # clicks and scrolls in a row that neither changed the page nor filled anything
     try:
-        page.goto(url)
+        open_page(page, url)
         settle(page)
         dismiss_cookies(page)
         for number in range(1, (max_steps or config.MAX_STEPS) + 1):
@@ -135,9 +144,11 @@ def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_st
                 visit.status, visit.reason = "success", f'The page shows "{success_text}".'
                 break
             if safe_mode and safe_mode.counts and safe_mode.stopped:
-                visit.status = "success"
+                ok, why = _confirm_sent(task, visit.steps, brain)
+                visit.status = "success" if ok else "blocked"
                 visit.reason = ("Reached the end of the form and sent it (stopped by safe mode: nothing was sent). "
-                                f"Stopped request: {safe_mode.stopped[0]}")
+                                f"Stopped request: {safe_mode.stopped[0]}" if ok else
+                                f"Sent the form without knowing what was in it: {why}")
                 break
             if not local and refused_by_site(page):
                 visit.status = "refused"
@@ -151,6 +162,12 @@ def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_st
             act = mind.decide(perception, visit.steps)
             if act.action == "done":
                 ok, why = _confirm(page, task, success_text, brain)
+                if not ok and rejected < MAX_REJECTED:  # a real person who is told "not yet" keeps looking
+                    rejected += 1
+                    visit.steps.append(Step(number, act.thought, "done",
+                                            f"not yet: this page does not show that the goal is reached ({why})",
+                                            _shot(page)))
+                    continue
                 visit.status = "success" if ok else "blocked"
                 visit.reason = act.thought if ok else f"Believed the task was done, but it was not: {why}"
                 visit.steps.append(Step(number, act.thought, "done", visit.reason, _shot(page)))
@@ -172,6 +189,8 @@ def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_st
             if safe_mode and safe_mode.counts and safe_mode.stopped:
                 outcome += f" (safe mode stopped the form: {safe_mode.stopped[0]})"
             misses_in_a_row = misses_in_a_row + 1 if "missed" in outcome else 0
+            searching = act.action in ("click", "scroll_down", "scroll_up") and page.url == before_url
+            looking_around = looking_around + 1 if searching else 0
             step = Step(number, act.thought, describe(act), outcome, _shot(page), persona.last)
             visit.steps.append(step)
             if on_step:
@@ -179,6 +198,11 @@ def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_st
             stuck = _going_in_circles(visit.steps)
             if stuck:
                 visit.status, visit.reason = "blocked", stuck
+                break
+            if looking_around >= LOOKING_AROUND_LIMIT:
+                visit.status = "blocked"
+                visit.reason = (f"Looked all over the same page for {looking_around} steps (clicking and scrolling) "
+                                "without finding the way, and gave up.")
                 break
             if misses_in_a_row >= 3:
                 visit.status = "blocked"
@@ -200,15 +224,24 @@ def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_st
     except Exception as exc:  # keep the other visitors running
         visit.status = "error"
         text = str(exc)
-        if "ERR_CONNECTION_REFUSED" in text or "ERR_NAME_NOT_RESOLVED" in text:
-            visit.reason = (f"Cannot open {url}: the website does not answer. "
+        if local and "ERR_CONNECTION_REFUSED" in text:
+            visit.reason = (f"Cannot open {url}: nothing answers at this address. "
                             "If it is the demo site, start it with: python -m demo_site.brokenbank")
+        elif "ERR_NAME_NOT_RESOLVED" in text:
+            visit.reason = f"Cannot open {url}: this address does not exist, or the internet connection is down."
+        elif "Page.goto" in text:
+            visit.reason = (f"Cannot open {url}: the website did not answer (tried 4 times). "
+                            f"Network error: {text.splitlines()[0][:160]}")
         elif "authentication" in text.lower() or "api_key" in text.lower() or "api key" in text.lower():
             visit.reason = "The Anthropic API key is missing or wrong: check ANTHROPIC_API_KEY in .env, then restart."
         else:
             visit.reason = f"{type(exc).__name__}: {text.splitlines()[0][:300]}"
     finally:
         visit.usage = mind.usage
+        try:
+            visit.final_url = page.url
+        except Exception:
+            pass
         context.close()
     return visit
 
@@ -220,6 +253,16 @@ def _confirm(page, task, success_text, brain):
     if brain != "claude":
         return True, ""
     return judge(task, page.url, page.title(), page.locator("body").inner_text())
+
+
+def _confirm_sent(task, steps, brain):
+    """A form sent blindly (fields guessed, questions not understood) is not a success."""
+    if brain != "claude":
+        return True, ""
+    from .brain import judge_sent
+
+    return judge_sent(task, [f"{s.number}. thought: {s.thought} | did: {s.action_text} -> {s.outcome}"
+                             for s in steps])
 
 
 def run_all(url, task, persona_keys, brain="claude", success_text="", max_steps=None, on_step=None):

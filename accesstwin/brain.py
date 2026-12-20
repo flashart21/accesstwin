@@ -65,7 +65,7 @@ def judge(goal, url, title, text, model=None):
     import anthropic
 
     data, _ = ask_json(
-        anthropic.Anthropic(), model or config.MODEL,
+        anthropic.Anthropic(max_retries=5, timeout=90), model or config.MODEL,
         "You check the result of a website test. Say if the page proves that the visitor's goal was reached. "
         "Be strict: an unrelated page, an error or a page still asking for input means not reached. "
         "For a goal about finding information, the page must contain that information (or be the page the "
@@ -82,9 +82,57 @@ def judge(goal, url, title, text, model=None):
     return True, data["reason"] + ' Proof on the page: "' + data["evidence"].strip() + '"'
 
 
+def judge_sent(goal, log, model=None):
+    """A visitor's form was sent (and stopped by safe mode). Did they really do the task, knowing what each
+    field asked? Returns (bool, reason). The judge must quote the visitor's own log as proof."""
+    import anthropic
+
+    text = "\n".join(log)[-12000:]
+    data, _ = ask_json(
+        anthropic.Anthropic(max_retries=5, timeout=90), model or config.MODEL,
+        "You check the result of a website test. A visitor with a disability sent a form. Read their log and "
+        "say if they knew what they were sending: for each field or question they filled in, they could tell "
+        "what it asked. Not reached when they guessed what an unnamed field was for, typed into a field they "
+        "could not identify, or sent the form without filling in anything at all. Skipping an optional or a "
+        "single question is fine: the question is whether the form was sent blindly. "
+        "In 'evidence', copy word for word a short passage (5 to 25 words) of the log that shows it.",
+        [{"type": "text", "text": f"Task: {goal}\nVisitor's log:\n{text}"}], JUDGE_SCHEMA, max_tokens=2000)
+    if not data:
+        return True, ""  # no answer from the check: keep the plain result
+    if data["reached"]:
+        return True, data["reason"]
+    if not evidence_on_page(data["evidence"], text):
+        return True, ""  # a "no" without proof from the log is not trusted either
+    return False, data["reason"] + ' In the log: "' + data["evidence"].strip() + '"'
+
+
+def _words(text):
+    """Lower-case words only: curly quotes, dashes, bullets and line breaks do not matter."""
+    return re.findall(r"[^\W_]+", text.lower())
+
+
+def _contains(words, page):
+    return bool(words) and (" " + " ".join(words) + " ") in page
+
+
 def evidence_on_page(evidence, page_text):
-    quote = _norm(evidence).strip("\"'. ")
-    return len(quote) >= 8 and quote in _norm(page_text)
+    """Is the judge's quote really on the page? Tolerant of punctuation, of '...' cuts, and of a few words
+    at the edges, but never of a made-up sentence."""
+    page = " " + " ".join(_words(page_text)) + " "
+    quote = _words(evidence)
+    if len(" ".join(quote)) < 8:
+        return False
+    if _contains(quote, page):
+        return True
+    parts = [_words(p) for p in re.split(r"\.\.\.|\u2026|\[\.\.\.\]", evidence)]
+    parts = [p for p in parts if p]
+    if len(parts) > 1 and all(len(p) >= 3 for p in parts) and all(_contains(p, page) for p in parts):
+        return True
+    if not all(f" {w} " in page for w in quote if any(c.isdigit() for c in w)):
+        return False  # a price or a date the page does not show is never accepted
+    n = len(quote)
+    size = max(5, -(-n * 4 // 5))  # a run of 80% of the quote (at least 5 words) is on the page
+    return n >= 5 and any(_contains(quote[i:i + size], page) for i in range(n - size + 1))
 
 
 class ClaudeBrain:
@@ -93,7 +141,7 @@ class ClaudeBrain:
     def __init__(self, persona, task, model=None):
         import anthropic  # imported here so the offline mode works without the package
 
-        self.client = anthropic.Anthropic()
+        self.client = anthropic.Anthropic(max_retries=5, timeout=90)
         self.model = model or config.MODEL
         self.persona = persona
         self.task = task
@@ -107,7 +155,9 @@ class ClaudeBrain:
             "Answer with your next action. Use 'done' only when the page clearly confirms the goal is reached. "
             "For a task that asks to find information or a page, the goal is reached as soon as the page you "
             "are on gives that information or is that page: answer 'done' then, do not keep searching for a "
-            "better page. Never fill in or send a form unless the task asks for it. "
+            "better page. A page that only asks you to choose a language is a doorway: choose English and go on. "
+            "Never fill in or send a form unless the task asks for it. Never type into a field when you cannot "
+            "tell what it asks for: a real person does not guess. "
             "Use 'give_up' when this person would really give up, and say why in 'thought'. "
             "On real websites a safe mode stops forms just before they are sent: if you are told your form "
             "was stopped by safe mode, the goal is reached, answer 'done'."
