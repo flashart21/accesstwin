@@ -8,9 +8,9 @@ shows **who got stuck, where, and how to fix it**.
 
 | Visitor | Limits | Typical trap |
 |---|---|---|
-| 👁️ **Fatima**, blind | Keyboard only, perceives the page through the accessibility tree (what a screen reader announces) | Clickable `<div>` buttons, unnamed icons |
+| 👁️ **Fatima**, blind | Keyboard only (Tab, Enter, Space, arrows), perceives the page through the accessibility tree (what a screen reader announces) | Clickable `<div>` buttons, unnamed icons |
 | 👴 **Jean**, 78, low vision | Sees a blurred page, cannot read low-contrast text | Pale labels and hints |
-| ✋ **Karim**, hand tremor | Every click lands 5–11 px away from where he aims | Targets smaller than 24 × 24 px |
+| ✋ **Karim**, hand tremor | Every click lands 7.5–11 px away from where he aims: a 24 × 24 px target is always hit, a 9 × 9 px one never | Targets smaller than 24 × 24 px |
 | 📖 **Lina**, dyslexia | Understands short, plain sentences only | Technical error messages |
 
 ## How it works
@@ -79,15 +79,52 @@ This repository runs the action on its own BrokenBank demo in `.github/workflows
 ## Is it right? The benchmark
 
 AccessTwin is only useful if its verdicts can be trusted, so it is measured on cases whose answer is known:
-BrokenBank (broken and fixed), GOV.UK, Canada.ca, the W3C site and the W3C's own before/after demo.
+BrokenBank (broken and fixed), GOV.UK, Canada.ca, the W3C site, and the W3C's own "Before and After" demo
+(the inaccessible and the accessible version of the same pages).
 
 ```bash
 python -m accesstwin.bench --runs 3      # writes bench-results.md and bench-results.json
 ```
 
-It reports **false successes** (a barrier hidden: the worst error), **false blocks**, and how often the verdict
-is the same from one run to the next. Every verdict needs proof: a success must quote the page, a block must
-be explained by a barrier found on the page, otherwise the visit is reported as "stuck, cause unclear".
+Results of version 1.0.0 (10 cases, 4 visitors, 3 runs each, 20 December 2026):
+
+| Measure | Result |
+|---|---|
+| Verdicts checked against the known answer | **90** |
+| Correct verdicts | **87 (97 %)** |
+| False successes (a barrier hidden) | 2 |
+| False blocks (stuck on a page that works) | 1 |
+| Blocked for the wrong reason | 0 |
+| Same verdict on every run | 94 % |
+
+What went wrong, honestly:
+- **2 false successes**, both on the W3C *inaccessible* survey (`w3c-survey-before`): the blind visitor did not fill
+  in the unlabeled fields; she followed the demo's own "Accessible Survey Page" link and sent that version of the
+  form instead. On a real site, using an accessible alternative is fine; for this test case it hides the barrier.
+  In the third run she refused to guess the unlabeled fields and was correctly blocked.
+- **1 false block**: on GOV.UK, the low-vision visitor scrolled the home page ten times without spotting the
+  "bank holidays" route, in 1 run out of 3.
+
+Every verdict needs proof: a success on a "find information" task must quote the page (a quote that is not on the
+page is refused), a block must be explained by a barrier found on the page for that visitor, otherwise the visit is
+reported as "stuck, cause unclear". A visit that failed because of the network or the API is reported as an
+error and not scored.
+
+## Real websites: a small study
+
+The four visitors were given one "find information" task each on eight public websites. Full write-up, with the
+barriers found and the limits: [study/STUDY.md](study/STUDY.md).
+
+| Site | Score | Main finding |
+|---|---|---|
+| gov.uk | 4/4 | nothing blocking |
+| canada.ca | 4/4 | nothing blocking |
+| a11yproject.com | 4/4 | nothing blocking |
+| w3.org/WAI | 3/4 | low-vision visitor lost his way |
+| ontario.ca | 2/4 | one visitor lost in menus, one rate-limited by the site |
+| um6p.ma | 2/4 | low-contrast text blocks the low-vision visitor |
+| toronto.ca | 1/4 | only the screen-reader user found the schedule; 16 targets under 24 px |
+| cnss.ma | not counted | the site's firewall rejects automated browsers |
 
 ## Replays
 
@@ -96,14 +133,17 @@ where Karim's click really landed (green = hit, red = missed), what Fatima's scr
 and a final SUCCEEDED / BLOCKED card. The Streamlit app shows one replay per visitor with a download
 button; on the command line, `--replay DIR` saves them.
 
-Tests (offline visitors, no API key): `pytest -q`
+Tests (offline visitors, no API key): `pytest -q` (34 tests)
 
 ## Real websites, safely
 
 - **Task discovery:** AccessTwin reads the page and proposes the journeys real visitors come for (search, contact, sign-up…).
 - **Safe mode** (on by default for every non-local site): any request that would send data is stopped, so no form is
-  ever submitted. Reaching that point counts as finishing the journey.
-- Cookie banners are closed before the visit; long pages are scrolled; Fatima uses the screen-reader element list
+  ever submitted. Reaching that point counts as finishing the journey, unless the visitor typed into a field the
+  screen reader announced with no name (a form sent blindly is not a success).
+- **Bot walls and rate limits** ("Access denied", "Request rejected", "Too many requests") are detected and the visit
+  is reported as *refused by the site*, not as an accessibility problem. AccessTwin does not try to get around them.
+- Cookie banners are closed before the visit (refusing cookies when the banner allows it); long pages are scrolled; Fatima uses the screen-reader element list
   ("rotor") to jump to named links, buttons and fields, like real screen-reader users do.
 
 ## The demo: BrokenBank
@@ -113,8 +153,13 @@ Tests (offline visitors, no API key): `pytest -q`
 
 ## Honest limits
 
-Virtual visitors are an approximation. They help developers find blockers early; they do not replace testing
-with real people with disabilities.
+- Virtual visitors are an approximation. They help developers find blockers early; they do not replace testing
+  with real people with disabilities.
+- The visitors are played by a language model: the same visit can end differently from one run to the next
+  (94 % of the benchmark verdicts are the same on every run). Run a journey more than once before concluding.
+- Some sites block automated browsers; they cannot be tested without a staging copy or the owner's agreement.
+- "Stuck, cause unclear" means a human should watch the replay: the site may be confusing for everyone, or the
+  visitor may have been played badly.
 
 ## Built with
 

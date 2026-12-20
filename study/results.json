@@ -1,0 +1,455 @@
+{
+ "gov.uk": {
+  "url": "https://www.gov.uk",
+  "task": "Find out how old you must be to apply for a provisional driving licence",
+  "score": "4/4",
+  "minutes": 1.1,
+  "visits": [
+   {
+    "visitor": "fatima",
+    "status": "success",
+    "steps": 7,
+    "reason": "The page clearly states you must be at least 15 years and 9 months old to apply for a provisional licence, so the goal is reached.",
+    "barriers": [],
+    "final_url": "https://www.gov.uk/apply-first-provisional-driving-licence",
+    "tokens": {
+     "input_tokens": 17788,
+     "output_tokens": 487
+    }
+   },
+   {
+    "visitor": "jean",
+    "status": "success",
+    "steps": 6,
+    "reason": "The page shows the age requirement: be at least 15 years and 9 months old, so the goal is reached.",
+    "barriers": [],
+    "final_url": "https://www.gov.uk/apply-first-provisional-driving-licence",
+    "tokens": {
+     "input_tokens": 10357,
+     "output_tokens": 519
+    }
+   },
+   {
+    "visitor": "karim",
+    "status": "success",
+    "steps": 6,
+    "reason": "The page now shows the GOV.UK overview saying I can apply for a provisional licence at 15 years and 9 months, so the goal is reached.",
+    "barriers": [],
+    "final_url": "https://www.gov.uk/driving-lessons-learning-to-drive/overview",
+    "tokens": {
+     "input_tokens": 10311,
+     "output_tokens": 404
+    }
+   },
+   {
+    "visitor": "lina",
+    "status": "success",
+    "steps": 5,
+    "reason": "The page already says I can apply for a provisional licence when I'm 15 years and 9 months old, so the goal is reached.",
+    "barriers": [],
+    "final_url": "https://www.gov.uk/driving-lessons-learning-to-drive/overview",
+    "tokens": {
+     "input_tokens": 8256,
+     "output_tokens": 449
+    }
+   }
+  ]
+ },
+ "canada.ca": {
+  "url": "https://www.canada.ca/en.html",
+  "task": "Find out how to apply for Employment Insurance benefits",
+  "score": "4/4",
+  "minutes": 4.2,
+  "visits": [
+   {
+    "visitor": "fatima",
+    "status": "success",
+    "steps": 7,
+    "reason": "I'm on the EI regular benefits Apply page, which explains how to prepare and apply online, so the goal is reached.",
+    "barriers": [],
+    "final_url": "https://www.canada.ca/en/services/benefits/ei/ei-regular-benefit/apply.html",
+    "tokens": {
+     "input_tokens": 18208,
+     "output_tokens": 551
+    }
+   },
+   {
+    "visitor": "jean",
+    "status": "success",
+    "steps": 6,
+    "reason": "The page is the EI Regular Benefits Apply page, which explains how to apply; the goal is reached.",
+    "barriers": [],
+    "final_url": "https://www.canada.ca/en/services/benefits/ei/ei-regular-benefit/apply.html",
+    "tokens": {
+     "input_tokens": 9741,
+     "output_tokens": 394
+    }
+   },
+   {
+    "visitor": "karim",
+    "status": "success",
+    "steps": 6,
+    "reason": "The page is the EI Regular Benefits Apply page, which explains how to apply, so the goal is reached.",
+    "barriers": [],
+    "final_url": "https://www.canada.ca/en/services/benefits/ei/ei-regular-benefit/apply.html",
+    "tokens": {
+     "input_tokens": 10304,
+     "output_tokens": 421
+    }
+   },
+   {
+    "visitor": "lina",
+    "status": "success",
+    "steps": 17,
+    "reason": "This page is about applying for EI benefits online, which answers my goal, so I am done.",
+    "barriers": [],
+    "final_url": "https://www.canada.ca/en/services/benefits/ei/ei-regular-benefit/apply.html",
+    "tokens": {
+     "input_tokens": 27286,
+     "output_tokens": 1193
+    }
+   }
+  ]
+ },
+ "ontario.ca": {
+  "url": "https://www.ontario.ca",
+  "task": "Find how to renew a driver's licence in Ontario",
+  "score": "2/4",
+  "minutes": 1.7,
+  "visits": [
+   {
+    "visitor": "fatima",
+    "status": "success",
+    "steps": 8,
+    "reason": "The page is titled 'Renew a driver's licence' and explains how to renew online, which answers the goal of finding how to renew my licence in Ontario.",
+    "barriers": [],
+    "final_url": "https://www.ontario.ca/page/renew-drivers-licence",
+    "tokens": {
+     "input_tokens": 13553,
+     "output_tokens": 527
+    }
+   },
+   {
+    "visitor": "jean",
+    "status": "success",
+    "steps": 6,
+    "reason": "This page is about renewing a driver's licence, which is what I need, so I'm done.",
+    "barriers": [],
+    "final_url": "https://www.ontario.ca/page/renew-drivers-licence",
+    "tokens": {
+     "input_tokens": 9167,
+     "output_tokens": 390
+    }
+   },
+   {
+    "visitor": "karim",
+    "status": "stuck",
+    "steps": 14,
+    "reason": "Got stuck, but no accessibility barrier for this visitor was found on the page where they stopped: the task may be unclear or the site confusing. Visitor's words: Scrolled up and down ten times without finding the way, and gave up.",
+    "barriers": [],
+    "final_url": "https://www.ontario.ca/page/education-and-apprenticeships",
+    "tokens": {
+     "input_tokens": 23966,
+     "output_tokens": 1115
+    }
+   },
+   {
+    "visitor": "lina",
+    "status": "stuck",
+    "steps": 3,
+    "reason": "Got stuck, but no accessibility barrier for this visitor was found on the page where they stopped: the task may be unclear or the site confusing. Visitor's words: This page says I'm being blocked for too many requests, and I can't find any link about renewing a licence here, so I'll give up.",
+    "barriers": [],
+    "final_url": "https://www.ontario.ca/",
+    "tokens": {
+     "input_tokens": 3998,
+     "output_tokens": 225
+    }
+   }
+  ]
+ },
+ "toronto.ca": {
+  "url": "https://www.toronto.ca",
+  "task": "Find the garbage and recycling collection schedule",
+  "score": "1/4",
+  "minutes": 1.9,
+  "visits": [
+   {
+    "visitor": "fatima",
+    "status": "success",
+    "steps": 11,
+    "reason": "I have reached the Waste Management Guide & Collection Schedules page, which lists the 2027 and 2026 collection schedules, so the goal is met.",
+    "barriers": [],
+    "final_url": "https://www.toronto.ca/services-payments/recycling-organics-garbage/waste-management-guide-collection-schedules/",
+    "tokens": {
+     "input_tokens": 29563,
+     "output_tokens": 877
+    }
+   },
+   {
+    "visitor": "jean",
+    "status": "stuck",
+    "steps": 14,
+    "reason": "Got stuck, but no accessibility barrier for this visitor was found on the page where they stopped: the task may be unclear or the site confusing. Visitor's words: Looked all over the same page for 14 steps (clicking and scrolling) without finding the way, and gave up.",
+    "barriers": [],
+    "final_url": "https://www.toronto.ca/",
+    "tokens": {
+     "input_tokens": 23637,
+     "output_tokens": 1065
+    }
+   },
+   {
+    "visitor": "karim",
+    "status": "blocked",
+    "steps": 10,
+    "reason": "Scrolled up and down ten times without finding the way, and gave up.",
+    "barriers": [
+     "small-target"
+    ],
+    "final_url": "https://www.toronto.ca/",
+    "tokens": {
+     "input_tokens": 15688,
+     "output_tokens": 815
+    }
+   },
+   {
+    "visitor": "lina",
+    "status": "stuck",
+    "steps": 10,
+    "reason": "Got stuck, but no accessibility barrier for this visitor was found on the page where they stopped: the task may be unclear or the site confusing. Visitor's words: Scrolled up and down ten times without finding the way, and gave up.",
+    "barriers": [],
+    "final_url": "https://www.toronto.ca/",
+    "tokens": {
+     "input_tokens": 15708,
+     "output_tokens": 741
+    }
+   }
+  ]
+ },
+ "w3.org-wai": {
+  "url": "https://www.w3.org/WAI/",
+  "task": "Find what is new in WCAG 2.2",
+  "score": "3/4",
+  "minutes": 2.2,
+  "visits": [
+   {
+    "visitor": "fatima",
+    "status": "success",
+    "steps": 11,
+    "reason": "I'm on the 'What's New in WCAG 2.2' page, which lists the new success criteria, so the goal is reached.",
+    "barriers": [],
+    "final_url": "https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/",
+    "tokens": {
+     "input_tokens": 31642,
+     "output_tokens": 965
+    }
+   },
+   {
+    "visitor": "jean",
+    "status": "stuck",
+    "steps": 30,
+    "reason": "Got stuck, but no accessibility barrier for this visitor was found on the page where they stopped: the task may be unclear or the site confusing. Visitor's words: Still not finished after 30 steps.",
+    "barriers": [],
+    "final_url": "https://www.w3.org/standards/types/",
+    "tokens": {
+     "input_tokens": 55862,
+     "output_tokens": 2801
+    }
+   },
+   {
+    "visitor": "karim",
+    "status": "success",
+    "steps": 4,
+    "reason": "I am already on the 'What's New in WCAG 2.2' page, which lists the new success criteria, so the goal is reached.",
+    "barriers": [],
+    "final_url": "https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/",
+    "tokens": {
+     "input_tokens": 8469,
+     "output_tokens": 318
+    }
+   },
+   {
+    "visitor": "lina",
+    "status": "success",
+    "steps": 4,
+    "reason": "I'm already on the page called What's New in WCAG 2.2, which lists the new success criteria, so the goal is reached.",
+    "barriers": [],
+    "final_url": "https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/",
+    "tokens": {
+     "input_tokens": 8469,
+     "output_tokens": 284
+    }
+   }
+  ]
+ },
+ "a11yproject": {
+  "url": "https://www.a11yproject.com",
+  "task": "Find the accessibility checklist",
+  "score": "4/4",
+  "minutes": 0.5,
+  "visits": [
+   {
+    "visitor": "fatima",
+    "status": "success",
+    "steps": 3,
+    "reason": "I'm on the Checklist page now, which is the accessibility checklist itself, so the goal is reached.",
+    "barriers": [],
+    "final_url": "https://www.a11yproject.com/checklist/",
+    "tokens": {
+     "input_tokens": 7314,
+     "output_tokens": 183
+    }
+   },
+   {
+    "visitor": "jean",
+    "status": "success",
+    "steps": 2,
+    "reason": "I'm already on the Checklist page, and the big blurry heading reads 'Checklist' with 'Check your WCAG compliance' beneath it, so the goal is reached.",
+    "barriers": [],
+    "final_url": "https://www.a11yproject.com/checklist/",
+    "tokens": {
+     "input_tokens": 2996,
+     "output_tokens": 152
+    }
+   },
+   {
+    "visitor": "karim",
+    "status": "success",
+    "steps": 2,
+    "reason": "I am already on the Checklist page, with its title and WCAG compliance heading visible, so the goal is reached.",
+    "barriers": [],
+    "final_url": "https://www.a11yproject.com/checklist/",
+    "tokens": {
+     "input_tokens": 2968,
+     "output_tokens": 126
+    }
+   },
+   {
+    "visitor": "lina",
+    "status": "success",
+    "steps": 2,
+    "reason": "I am already on the Checklist page, the heading says Checklist and it shows WCAG compliance content, so the goal is reached.",
+    "barriers": [],
+    "final_url": "https://www.a11yproject.com/checklist/",
+    "tokens": {
+     "input_tokens": 2968,
+     "output_tokens": 121
+    }
+   }
+  ]
+ },
+ "cnss.ma": {
+  "url": "https://www.cnss.ma",
+  "task": "Find the CNSS customer service phone number",
+  "score": "0/0",
+  "minutes": 0.1,
+  "visits": [
+   {
+    "visitor": "fatima",
+    "status": "refused",
+    "steps": 1,
+    "reason": "The website showed a bot-protection page (\"Access denied\") to the test browser. This is not an accessibility problem and is not counted. Test a staging site or ask the site owner to allow AccessTwin.",
+    "barriers": [],
+    "final_url": "https://www.cnss.ma/",
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0
+    }
+   },
+   {
+    "visitor": "jean",
+    "status": "refused",
+    "steps": 1,
+    "reason": "The website showed a bot-protection page (\"Access denied\") to the test browser. This is not an accessibility problem and is not counted. Test a staging site or ask the site owner to allow AccessTwin.",
+    "barriers": [],
+    "final_url": "https://www.cnss.ma/",
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0
+    }
+   },
+   {
+    "visitor": "karim",
+    "status": "refused",
+    "steps": 1,
+    "reason": "The website showed a bot-protection page (\"Access denied\") to the test browser. This is not an accessibility problem and is not counted. Test a staging site or ask the site owner to allow AccessTwin.",
+    "barriers": [],
+    "final_url": "https://www.cnss.ma/",
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0
+    }
+   },
+   {
+    "visitor": "lina",
+    "status": "refused",
+    "steps": 1,
+    "reason": "The website showed a bot-protection page (\"Access denied\") to the test browser. This is not an accessibility problem and is not counted. Test a staging site or ask the site owner to allow AccessTwin.",
+    "barriers": [],
+    "final_url": "https://www.cnss.ma/",
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  ]
+ },
+ "um6p.ma": {
+  "url": "https://um6p.ma",
+  "task": "Find how to apply to study at UM6P",
+  "score": "2/4",
+  "minutes": 1.8,
+  "visits": [
+   {
+    "visitor": "fatima",
+    "status": "success",
+    "steps": 3,
+    "reason": "I'm on the Apply page for UM6P, which lists programs with application links and closing dates, so the goal of finding how to apply is met.",
+    "barriers": [],
+    "final_url": "https://um6p.ma/en/enrollment/admissions",
+    "tokens": {
+     "input_tokens": 8138,
+     "output_tokens": 212
+    }
+   },
+   {
+    "visitor": "jean",
+    "status": "blocked",
+    "steps": 15,
+    "reason": "Looked all over the same page for 14 steps (clicking and scrolling) without finding the way, and gave up.",
+    "barriers": [
+     "color-contrast",
+     "pale-text"
+    ],
+    "final_url": "https://um6p.ma/en/enrollment/admissions",
+    "tokens": {
+     "input_tokens": 23017,
+     "output_tokens": 1126
+    }
+   },
+   {
+    "visitor": "karim",
+    "status": "success",
+    "steps": 3,
+    "reason": "I'm on the Admissions page with 'Apply as student' and program cards like Post-Bac, Engineer and Master's; this page explains how to apply, so I'm done.",
+    "barriers": [],
+    "final_url": "https://um6p.ma/en/enrollment/admissions",
+    "tokens": {
+     "input_tokens": 4373,
+     "output_tokens": 238
+    }
+   },
+   {
+    "visitor": "lina",
+    "status": "stuck",
+    "steps": 15,
+    "reason": "Got stuck, but no accessibility barrier for this visitor was found on the page where they stopped: the task may be unclear or the site confusing. Visitor's words: Looked all over the same page for 14 steps (clicking and scrolling) without finding the way, and gave up.",
+    "barriers": [],
+    "final_url": "https://um6p.ma/en/enrollment/admissions",
+    "tokens": {
+     "input_tokens": 23142,
+     "output_tokens": 1149
+    }
+   }
+  ]
+ }
+}

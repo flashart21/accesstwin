@@ -334,3 +334,23 @@ def test_fatima_chooses_in_a_drop_down_list_with_the_arrows(browser):
     assert 'current choice: "Toronto"' in f._execute(page, Action("press_down"))
     assert 'current choice: "Rabat"' in f._execute(page, Action("press_up"))
     page.close()
+
+
+def test_a_form_sent_after_typing_into_an_unnamed_field_is_not_a_success():
+    from accesstwin.runner import Step, _confirm_sent
+    named = [Step(1, "", 'type "a@b.c"', 'you typed "a@b.c" into: - textbox "eMail Address:": a@b.c')]
+    blind = [Step(1, "", 'type "a@b.c"', 'you typed "a@b.c" into: - textbox: a@b.c')]
+    assert _confirm_sent("Send the survey", named, "claude")[0]
+    assert not _confirm_sent("Send the survey", blind, "claude")[0]
+
+
+def test_rate_limit_and_firewall_pages_are_not_counted(browser):
+    from accesstwin.site import refused_by_site
+    page = browser.new_page()
+    for text in ("<title>Request Rejected</title>The requested URL was rejected.",
+                 "<h1>Too Many Requests</h1>You are being blocked for too many requests."):
+        page.set_content(text)
+        assert refused_by_site(page)
+    page.set_content("<h1>Renew a driver's licence</h1><p>You can renew online.</p>")
+    assert not refused_by_site(page)
+    page.close()

@@ -255,14 +255,17 @@ def _confirm(page, task, success_text, brain):
     return judge(task, page.url, page.title(), page.locator("body").inner_text())
 
 
-def _confirm_sent(task, steps, brain):
-    """A form sent blindly (fields guessed, questions not understood) is not a success."""
-    if brain != "claude":
-        return True, ""
-    from .brain import judge_sent
+BLIND_TYPING = re.compile(r'you typed "[^"]*" into: - (textbox|searchbox|combobox)(:|\s*$|\s*\[)', re.M)
 
-    return judge_sent(task, [f"{s.number}. thought: {s.thought} | did: {s.action_text} -> {s.outcome}"
-                             for s in steps])
+
+def _confirm_sent(task, steps, brain):
+    """A form sent blindly is not a success: the visitor typed into a field the screen reader announced
+    with no name at all, so they could not know what they were answering."""
+    for s in steps:
+        if BLIND_TYPING.search(s.outcome):
+            return False, (f"at step {s.number} they typed into a field announced with no name "
+                           f"({s.outcome[:120]})")
+    return True, ""
 
 
 def run_all(url, task, persona_keys, brain="claude", success_text="", max_steps=None, on_step=None):

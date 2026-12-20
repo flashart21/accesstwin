@@ -82,30 +82,6 @@ def judge(goal, url, title, text, model=None):
     return True, data["reason"] + ' Proof on the page: "' + data["evidence"].strip() + '"'
 
 
-def judge_sent(goal, log, model=None):
-    """A visitor's form was sent (and stopped by safe mode). Did they really do the task, knowing what each
-    field asked? Returns (bool, reason). The judge must quote the visitor's own log as proof."""
-    import anthropic
-
-    text = "\n".join(log)[-12000:]
-    data, _ = ask_json(
-        anthropic.Anthropic(max_retries=5, timeout=90), model or config.MODEL,
-        "You check the result of a website test. A visitor with a disability sent a form. Read their log and "
-        "say if they knew what they were sending: for each field or question they filled in, they could tell "
-        "what it asked. Not reached when they guessed what an unnamed field was for, typed into a field they "
-        "could not identify, or sent the form without filling in anything at all. Skipping an optional or a "
-        "single question is fine: the question is whether the form was sent blindly. "
-        "In 'evidence', copy word for word a short passage (5 to 25 words) of the log that shows it.",
-        [{"type": "text", "text": f"Task: {goal}\nVisitor's log:\n{text}"}], JUDGE_SCHEMA, max_tokens=2000)
-    if not data:
-        return True, ""  # no answer from the check: keep the plain result
-    if data["reached"]:
-        return True, data["reason"]
-    if not evidence_on_page(data["evidence"], text):
-        return True, ""  # a "no" without proof from the log is not trusted either
-    return False, data["reason"] + ' In the log: "' + data["evidence"].strip() + '"'
-
-
 def _words(text):
     """Lower-case words only: curly quotes, dashes, bullets and line breaks do not matter."""
     return re.findall(r"[^\W_]+", text.lower())

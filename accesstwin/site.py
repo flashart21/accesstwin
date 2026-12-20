@@ -89,7 +89,7 @@ TRACKING = re.compile(r"analytics|collect|track|beacon|telemetry|metrics|pixel|g
 BLOCK_PAGE = re.compile(r"access denied|you don.t have permission to access|attention required|"
                         r"verify (that )?you are (a )?human|are you a robot|just a moment|captcha|"
                         r"request (was )?(blocked|rejected)|the requested url was rejected|url you requested has been blocked|"
-                        r"^403 forbidden|unusual traffic", re.I)
+                        r"^403 forbidden|too many requests|unusual traffic", re.I)
 
 
 def _site(host):
