@@ -6,7 +6,7 @@
   "minutes": 1.1,
   "visits": [
    {
-    "visitor": "fatima",
+    "visitor": "sarah",
     "status": "success",
     "steps": 7,
     "reason": "The page clearly states you must be at least 15 years and 9 months old to apply for a provisional licence, so the goal is reached.",
@@ -18,7 +18,7 @@
     }
    },
    {
-    "visitor": "jean",
+    "visitor": "george",
     "status": "success",
     "steps": 6,
     "reason": "The page shows the age requirement: be at least 15 years and 9 months old, so the goal is reached.",
@@ -30,7 +30,7 @@
     }
    },
    {
-    "visitor": "karim",
+    "visitor": "mike",
     "status": "success",
     "steps": 6,
     "reason": "The page now shows the GOV.UK overview saying I can apply for a provisional licence at 15 years and 9 months, so the goal is reached.",
@@ -42,7 +42,7 @@
     }
    },
    {
-    "visitor": "lina",
+    "visitor": "emma",
     "status": "success",
     "steps": 5,
     "reason": "The page already says I can apply for a provisional licence when I'm 15 years and 9 months old, so the goal is reached.",
@@ -62,7 +62,7 @@
   "minutes": 4.2,
   "visits": [
    {
-    "visitor": "fatima",
+    "visitor": "sarah",
     "status": "success",
     "steps": 7,
     "reason": "I'm on the EI regular benefits Apply page, which explains how to prepare and apply online, so the goal is reached.",
@@ -74,7 +74,7 @@
     }
    },
    {
-    "visitor": "jean",
+    "visitor": "george",
     "status": "success",
     "steps": 6,
     "reason": "The page is the EI Regular Benefits Apply page, which explains how to apply; the goal is reached.",
@@ -86,7 +86,7 @@
     }
    },
    {
-    "visitor": "karim",
+    "visitor": "mike",
     "status": "success",
     "steps": 6,
     "reason": "The page is the EI Regular Benefits Apply page, which explains how to apply, so the goal is reached.",
@@ -98,7 +98,7 @@
     }
    },
    {
-    "visitor": "lina",
+    "visitor": "emma",
     "status": "success",
     "steps": 17,
     "reason": "This page is about applying for EI benefits online, which answers my goal, so I am done.",
@@ -118,7 +118,7 @@
   "minutes": 1.7,
   "visits": [
    {
-    "visitor": "fatima",
+    "visitor": "sarah",
     "status": "success",
     "steps": 8,
     "reason": "The page is titled 'Renew a driver's licence' and explains how to renew online, which answers the goal of finding how to renew my licence in Ontario.",
@@ -130,7 +130,7 @@
     }
    },
    {
-    "visitor": "jean",
+    "visitor": "george",
     "status": "success",
     "steps": 6,
     "reason": "This page is about renewing a driver's licence, which is what I need, so I'm done.",
@@ -142,7 +142,7 @@
     }
    },
    {
-    "visitor": "karim",
+    "visitor": "mike",
     "status": "stuck",
     "steps": 14,
     "reason": "Got stuck, but no accessibility barrier for this visitor was found on the page where they stopped: the task may be unclear or the site confusing. Visitor's words: Scrolled up and down ten times without finding the way, and gave up.",
@@ -154,7 +154,7 @@
     }
    },
    {
-    "visitor": "lina",
+    "visitor": "emma",
     "status": "stuck",
     "steps": 3,
     "reason": "Got stuck, but no accessibility barrier for this visitor was found on the page where they stopped: the task may be unclear or the site confusing. Visitor's words: This page says I'm being blocked for too many requests, and I can't find any link about renewing a licence here, so I'll give up.",
@@ -174,7 +174,7 @@
   "minutes": 1.9,
   "visits": [
    {
-    "visitor": "fatima",
+    "visitor": "sarah",
     "status": "success",
     "steps": 11,
     "reason": "I have reached the Waste Management Guide & Collection Schedules page, which lists the 2027 and 2026 collection schedules, so the goal is met.",
@@ -186,7 +186,7 @@
     }
    },
    {
-    "visitor": "jean",
+    "visitor": "george",
     "status": "stuck",
     "steps": 14,
     "reason": "Got stuck, but no accessibility barrier for this visitor was found on the page where they stopped: the task may be unclear or the site confusing. Visitor's words: Looked all over the same page for 14 steps (clicking and scrolling) without finding the way, and gave up.",
@@ -198,7 +198,7 @@
     }
    },
    {
-    "visitor": "karim",
+    "visitor": "mike",
     "status": "blocked",
     "steps": 10,
     "reason": "Scrolled up and down ten times without finding the way, and gave up.",
@@ -212,7 +212,7 @@
     }
    },
    {
-    "visitor": "lina",
+    "visitor": "emma",
     "status": "stuck",
     "steps": 10,
     "reason": "Got stuck, but no accessibility barrier for this visitor was found on the page where they stopped: the task may be unclear or the site confusing. Visitor's words: Scrolled up and down ten times without finding the way, and gave up.",
@@ -232,7 +232,7 @@
   "minutes": 2.2,
   "visits": [
    {
-    "visitor": "fatima",
+    "visitor": "sarah",
     "status": "success",
     "steps": 11,
     "reason": "I'm on the 'What's New in WCAG 2.2' page, which lists the new success criteria, so the goal is reached.",
@@ -244,7 +244,7 @@
     }
    },
    {
-    "visitor": "jean",
+    "visitor": "george",
     "status": "stuck",
     "steps": 30,
     "reason": "Got stuck, but no accessibility barrier for this visitor was found on the page where they stopped: the task may be unclear or the site confusing. Visitor's words: Still not finished after 30 steps.",
@@ -256,7 +256,7 @@
     }
    },
    {
-    "visitor": "karim",
+    "visitor": "mike",
     "status": "success",
     "steps": 4,
     "reason": "I am already on the 'What's New in WCAG 2.2' page, which lists the new success criteria, so the goal is reached.",
@@ -268,7 +268,7 @@
     }
    },
    {
-    "visitor": "lina",
+    "visitor": "emma",
     "status": "success",
     "steps": 4,
     "reason": "I'm already on the page called What's New in WCAG 2.2, which lists the new success criteria, so the goal is reached.",
@@ -288,7 +288,7 @@
   "minutes": 0.5,
   "visits": [
    {
-    "visitor": "fatima",
+    "visitor": "sarah",
     "status": "success",
     "steps": 3,
     "reason": "I'm on the Checklist page now, which is the accessibility checklist itself, so the goal is reached.",
@@ -300,7 +300,7 @@
     }
    },
    {
-    "visitor": "jean",
+    "visitor": "george",
     "status": "success",
     "steps": 2,
     "reason": "I'm already on the Checklist page, and the big blurry heading reads 'Checklist' with 'Check your WCAG compliance' beneath it, so the goal is reached.",
@@ -312,7 +312,7 @@
     }
    },
    {
-    "visitor": "karim",
+    "visitor": "mike",
     "status": "success",
     "steps": 2,
     "reason": "I am already on the Checklist page, with its title and WCAG compliance heading visible, so the goal is reached.",
@@ -324,7 +324,7 @@
     }
    },
    {
-    "visitor": "lina",
+    "visitor": "emma",
     "status": "success",
     "steps": 2,
     "reason": "I am already on the Checklist page, the heading says Checklist and it shows WCAG compliance content, so the goal is reached.",
@@ -344,7 +344,7 @@
   "minutes": 0.1,
   "visits": [
    {
-    "visitor": "fatima",
+    "visitor": "sarah",
     "status": "refused",
     "steps": 1,
     "reason": "The website showed a bot-protection page (\"Access denied\") to the test browser. This is not an accessibility problem and is not counted. Test a staging site or ask the site owner to allow AccessTwin.",
@@ -356,7 +356,7 @@
     }
    },
    {
-    "visitor": "jean",
+    "visitor": "george",
     "status": "refused",
     "steps": 1,
     "reason": "The website showed a bot-protection page (\"Access denied\") to the test browser. This is not an accessibility problem and is not counted. Test a staging site or ask the site owner to allow AccessTwin.",
@@ -368,7 +368,7 @@
     }
    },
    {
-    "visitor": "karim",
+    "visitor": "mike",
     "status": "refused",
     "steps": 1,
     "reason": "The website showed a bot-protection page (\"Access denied\") to the test browser. This is not an accessibility problem and is not counted. Test a staging site or ask the site owner to allow AccessTwin.",
@@ -380,7 +380,7 @@
     }
    },
    {
-    "visitor": "lina",
+    "visitor": "emma",
     "status": "refused",
     "steps": 1,
     "reason": "The website showed a bot-protection page (\"Access denied\") to the test browser. This is not an accessibility problem and is not counted. Test a staging site or ask the site owner to allow AccessTwin.",
@@ -400,7 +400,7 @@
   "minutes": 1.8,
   "visits": [
    {
-    "visitor": "fatima",
+    "visitor": "sarah",
     "status": "success",
     "steps": 3,
     "reason": "I'm on the Apply page for UM6P, which lists programs with application links and closing dates, so the goal of finding how to apply is met.",
@@ -412,7 +412,7 @@
     }
    },
    {
-    "visitor": "jean",
+    "visitor": "george",
     "status": "blocked",
     "steps": 15,
     "reason": "Looked all over the same page for 14 steps (clicking and scrolling) without finding the way, and gave up.",
@@ -427,7 +427,7 @@
     }
    },
    {
-    "visitor": "karim",
+    "visitor": "mike",
     "status": "success",
     "steps": 3,
     "reason": "I'm on the Admissions page with 'Apply as student' and program cards like Post-Bac, Engineer and Master's; this page explains how to apply, so I'm done.",
@@ -439,7 +439,7 @@
     }
    },
    {
-    "visitor": "lina",
+    "visitor": "emma",
     "status": "stuck",
     "steps": 15,
     "reason": "Got stuck, but no accessibility barrier for this visitor was found on the page where they stopped: the task may be unclear or the site confusing. Visitor's words: Looked all over the same page for 14 steps (clicking and scrolling) without finding the way, and gave up.",

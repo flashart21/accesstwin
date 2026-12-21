@@ -150,13 +150,13 @@ class Persona:
         return math.hypot(dx, dy)
 
 
-class Fatima(Persona):
-    key = "fatima"
-    name = "Fatima"
+class Sarah(Persona):
+    key = "sarah"
+    name = "Sarah"
     emoji = "👁️"
     summary = "blind, uses a screen reader and the keyboard only"
     profile = (
-        "You are Fatima, 34, blind since birth. You use a screen reader and only the keyboard: "
+        "You are Sarah, 34, blind since birth. You use a screen reader and only the keyboard: "
         "Tab moves to the next element, Shift+Tab to the previous one, Enter activates buttons and links, "
         "Space ticks checkboxes, the Down and Up arrows change the choice in a drop-down list or a group of "
         "radio buttons, and you can type into the focused text field. Like any screen reader user, "
@@ -165,7 +165,7 @@ class Fatima(Persona):
         "You cannot see the screen or use a mouse. You only know what the screen reader announces. "
         "If after going through the whole page twice you still cannot find a way to finish, you give up."
     )
-    data = {"full name": "Fatima Zahra", "email": "fatima@example.com", "date of birth": "1990-06-02"}
+    data = {"full name": "Sarah Miller", "email": "sarah@example.com", "date of birth": "1990-06-02"}
     actions = KEYBOARD_ACTIONS
 
     def perceive(self, page):
@@ -245,19 +245,19 @@ class Fatima(Persona):
         return f"you jumped to: {page_tools.focused_description(page)}"
 
 
-class Jean(Persona):
-    key = "jean"
-    name = "Jean"
+class George(Persona):
+    key = "george"
+    name = "George"
     emoji = "👴"
     summary = "78 years old, low vision"
     profile = (
-        "You are Jean, 78, retired. Your eyesight is poor: the screen looks blurry and pale text is "
+        "You are George, 78, retired. Your eyesight is poor: the screen looks blurry and pale text is "
         "impossible for you to read. You use a mouse, slowly. You never type into a box whose label you "
         "cannot read, even if you could guess from its position: you are afraid of making mistakes with "
         "your bank. If you cannot understand what to do, you give up."
     )
-    sees_screen = False  # Jean gets his own, blurred picture
-    data = {"full name": "Jean Tremblay", "email": "jean.t@example.com", "date of birth": "1948-02-14"}
+    sees_screen = False  # George gets his own, blurred picture
+    data = {"full name": "George Wilson", "email": "george.w@example.com", "date of birth": "1948-02-14"}
 
     def element_text(self, el):
         large = el.font >= 18.5
@@ -267,7 +267,7 @@ class Jean(Persona):
 
     def perceive(self, page):
         perception = super().perceive(page)
-        # Show the page as Jean sees it: blurred, and pale texts fade into the background.
+        # Show the page as George sees it: blurred, and pale texts fade into the background.
         pale = [el.id for el in perception.elements.values() if self.element_text(el).startswith("[pale")]
         page.evaluate("""ids => {
             for (const id of ids) {
@@ -289,17 +289,17 @@ class Jean(Persona):
         return perception
 
 
-class Karim(Persona):
-    key = "karim"
-    name = "Karim"
+class Mike(Persona):
+    key = "mike"
+    name = "Mike"
     emoji = "✋"
     summary = "hand tremor, clicks are imprecise"
     profile = (
-        "You are Karim, 52, with a hand tremor (Parkinson's disease). You can read everything, "
+        "You are Mike, 52, with a hand tremor (Parkinson's disease). You can read everything, "
         "but your clicks land a few pixels away from where you aim. Small targets are very hard for you. "
         "If the same click misses three times, you give up."
     )
-    data = {"full name": "Karim Benali", "email": "karim.b@example.com", "date of birth": "1972-11-20"}
+    data = {"full name": "Mike Johnson", "email": "mike.j@example.com", "date of birth": "1972-11-20"}
     # Each click lands this far from the aimed point, in a random direction. Calibrated on WCAG 2.5.8:
     # a 24 x 24 px target is always hit (11 < 12), a target under 9 x 9 px is never hit (7.5 > 4.5 * sqrt 2 = 6.4).
     # A real tremor sometimes gets lucky, but a verdict that changes from one run to the next is useless.
@@ -312,17 +312,17 @@ class Karim(Persona):
         return x + radius * math.cos(angle), y + radius * math.sin(angle)
 
 
-class Lina(Persona):
-    key = "lina"
-    name = "Lina"
+class Emma(Persona):
+    key = "emma"
+    name = "Emma"
     emoji = "📖"
     summary = "dyslexia, reads short and simple sentences only"
     profile = (
-        "You are Lina, 23, with severe dyslexia. You can see and click normally, but long sentences, "
+        "You are Emma, 23, with severe dyslexia. You can see and click normally, but long sentences, "
         "jargon and technical codes make no sense to you. You write dates the way you learned at school "
         "(day/month/year). If an error message does not tell you in simple words what to change, you give up."
     )
-    data = {"full name": "Lina Amrani", "email": "lina.a@example.com", "date of birth": "12/03/2001"}
+    data = {"full name": "Emma Brown", "email": "emma.b@example.com", "date of birth": "12/03/2001"}
 
 
-ALL = {p.key: p for p in (Fatima, Jean, Karim, Lina)}
+ALL = {p.key: p for p in (Sarah, George, Mike, Emma)}

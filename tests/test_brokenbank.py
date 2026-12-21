@@ -27,10 +27,10 @@ def visit(browser, url, key):
     return runner.run_visit(browser, url, "Create an account", key, brain="offline", success_text="Welcome")
 
 
-EXPECTED_RULE = {"fatima": "keyboard-unreachable", "jean": "pale-text", "karim": "small-target", "lina": "cryptic-error"}
+EXPECTED_RULE = {"sarah": "keyboard-unreachable", "george": "pale-text", "mike": "small-target", "emma": "cryptic-error"}
 
 
-@pytest.mark.parametrize("key", ["fatima", "jean", "karim", "lina"])
+@pytest.mark.parametrize("key", ["sarah", "george", "mike", "emma"])
 def test_each_visitor_is_blocked_by_their_trap(site, browser, key):
     v = visit(browser, site + "/broken", key)
     assert v.status == "blocked", v.reason
@@ -38,7 +38,7 @@ def test_each_visitor_is_blocked_by_their_trap(site, browser, key):
     assert EXPECTED_RULE[key] in rules
 
 
-@pytest.mark.parametrize("key", ["fatima", "jean", "karim", "lina"])
+@pytest.mark.parametrize("key", ["sarah", "george", "mike", "emma"])
 def test_everyone_succeeds_on_fixed_site(site, browser, key):
     v = visit(browser, site + "/fixed", key)
     assert v.status == "success", v.reason
@@ -54,35 +54,35 @@ def test_fixed_site_has_no_own_issues(site, browser):
 
 
 def test_safe_mode_stops_the_form_and_counts_it_as_reached(site, browser):
-    v = runner.run_visit(browser, site + "/fixed", "Create an account", "fatima", brain="offline",
+    v = runner.run_visit(browser, site + "/fixed", "Create an account", "sarah", brain="offline",
                          success_text="", safe=True)
     assert v.status == "success", v.reason
     assert "safe mode" in v.reason
 
 
 def test_rotor_cannot_find_an_unnamed_button(site, browser):
-    from accesstwin.personas import Fatima
+    from accesstwin.personas import Sarah
 
     page = browser.new_page()
     page.goto(site + "/broken")
-    assert "no button" in Fatima.jump_to(page, "button: Continue")
+    assert "no button" in Sarah.jump_to(page, "button: Continue")
     page.goto(site + "/fixed")
-    assert "Create my account" in Fatima.jump_to(page, "button: Create my account")
+    assert "Create my account" in Sarah.jump_to(page, "button: Create my account")
     page.close()
 
 
 def test_replay_gif(site, browser, tmp_path):
     from PIL import Image
     from accesstwin import replay
-    v = visit(browser, site + "/broken", "karim")
-    data = replay.make_gif(v, "Create an account", tmp_path / "karim.gif")
+    v = visit(browser, site + "/broken", "mike")
+    data = replay.make_gif(v, "Create an account", tmp_path / "mike.gif")
     assert data[:6] == b"GIF89a"
-    assert Image.open(tmp_path / "karim.gif").n_frames == len(v.steps) + 1
+    assert Image.open(tmp_path / "mike.gif").n_frames == len(v.steps) + 1
 
 
 def test_html_report(site, browser):
     from accesstwin import html_report
-    visits = [visit(browser, site + "/broken", k) for k in ("karim", "lina")]
+    visits = [visit(browser, site + "/broken", k) for k in ("mike", "emma")]
     page = html_report.as_html(site + "/broken", {"Create an account": visits})
     assert page.startswith("<!DOCTYPE html>") and "0 / 2" in page
     assert page.count("data:image/gif;base64,") == 2
@@ -94,7 +94,7 @@ def test_cli_min_score(site, tmp_path):
 
     def cli(*args):
         return subprocess.run([sys.executable, "-m", "accesstwin", *args, "--task", "Create an account",
-                               "--success", "Welcome", "--offline", "--visitors", "karim"],
+                               "--success", "Welcome", "--offline", "--visitors", "mike"],
                               capture_output=True, text=True).returncode
 
     assert cli(site + "/fixed", "--min-score", "1", "--html", str(tmp_path / "r.html")) == 0
@@ -235,11 +235,11 @@ def test_captcha_without_audio_is_found(browser):
 
 def test_karim_tremor_follows_the_wcag_target_size():
     from accesstwin.page_tools import Element
-    from accesstwin.personas import Karim
+    from accesstwin.personas import Mike
 
     def hits(size, seed):
         el = Element(1, "input", "checkbox", "", True, False, 100, 100, size, size, 16, 21, True)
-        x, y = Karim(seed=seed).click_point(el)
+        x, y = Mike(seed=seed).click_point(el)
         return el.x <= x <= el.x + el.w and el.y <= y <= el.y + el.h
 
     assert all(hits(24, s) for s in range(300))  # WCAG 2.5.8 minimum size: always hit
@@ -310,25 +310,25 @@ def test_jumping_to_different_places_is_not_going_in_circles():
 
 def test_a_covered_target_is_reported_as_covered_not_as_a_miss(browser):
     from accesstwin import page_tools
-    from accesstwin.personas import Action, Lina
+    from accesstwin.personas import Action, Emma
     page = browser.new_page(viewport={"width": 800, "height": 600})
     page.set_content('<a href="#go" style="position:absolute;left:10px;top:400px;padding:10px">Get a passport</a>'
                      '<div style="position:fixed;left:0;right:0;bottom:0;height:300px;background:#fff">'
                      'Help us improve this site</div>')
     els = {e.text: e for e in page_tools.list_elements(page)}
-    lina = Lina()
-    outcome = lina.execute(page, Action("click", els["Get a passport"].id),
+    emma = Emma()
+    outcome = emma.execute(page, Action("click", els["Get a passport"].id),
                            type("P", (), {"elements": {e.id: e for e in els.values()}})())
     assert "is on top of it" in outcome and "missed" not in outcome
     page.close()
 
 
 def test_fatima_chooses_in_a_drop_down_list_with_the_arrows(browser):
-    from accesstwin.personas import Action, Fatima
+    from accesstwin.personas import Action, Sarah
     page = browser.new_page()
     page.set_content('<label>City <select><option>Pick one</option><optgroup label="R"><option>Rabat</option>'
                      '</optgroup><optgroup label="T"><option>Toronto</option></optgroup></select></label>')
-    f = Fatima()
+    f = Sarah()
     f.jump_to(page, "combobox: City")
     assert 'current choice: "Rabat"' in f._execute(page, Action("press_down"))
     assert 'current choice: "Toronto"' in f._execute(page, Action("press_down"))
@@ -369,10 +369,10 @@ def test_visitors_never_solve_a_captcha(browser):
     p = Perception("", elements=els)
     name = next(e for e in els.values() if e.tag == "input" and page.locator(f'[data-at-id="{e.id}"]').get_attribute("id") == "n")
     code = next(e for e in els.values() if e.tag == "input" and page.locator(f'[data-at-id="{e.id}"]').get_attribute("id") == "c")
-    assert not _is_captcha_field(page, Action("type_text", name.id, "Karim"), p)
+    assert not _is_captcha_field(page, Action("type_text", name.id, "Mike"), p)
     assert _is_captcha_field(page, Action("type_text", code.id, "6B5SE"), p)
-    assert _at_captcha(page, "fatima")[0] == "blocked"  # image only: a barrier for her
-    assert _at_captcha(page, "karim")[0] == "success"  # he could read it: end of the form, not solved
+    assert _at_captcha(page, "sarah")[0] == "blocked"  # image only: a barrier for her
+    assert _at_captcha(page, "mike")[0] == "success"  # he could read it: end of the form, not solved
     from accesstwin.runner import _empty_captcha
     assert _empty_captcha(page)  # a form sent now would go without its CAPTCHA
     page.fill("#c", "x")

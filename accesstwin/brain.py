@@ -194,11 +194,11 @@ class ScriptedBrain:
         last = [s.action_text for s in history[-3:]]
         if len(last) == 3 and len(set(last)) == 1 and not last[0].startswith("press_tab"):
             return Action("give_up", thought="I keep doing the same thing and nothing happens.")
-        if self.persona.key == "fatima":
+        if self.persona.key == "sarah":
             return self._keyboard(perception)
         return self._pointer(perception, history)
 
-    # Fatima: Tab through the page, fill what is announced, press buttons.
+    # Sarah: Tab through the page, fill what is announced, press buttons.
     def _keyboard(self, perception):
         focus = perception.text.split("Focused element now:")[-1].strip()
         alert = re.search(r'alert[^\n]*"?([^"\n]+)"?', perception.text)
@@ -223,7 +223,7 @@ class ScriptedBrain:
             return Action("give_up", thought="I went through the whole page twice and never reached a button to send the form.")
         return Action("press_tab", thought="I move to the next element.")
 
-    # Jean, Karim, Lina: read the visible elements, fill fields by their label, tick, click the button.
+    # George, Mike, Emma: read the visible elements, fill fields by their label, tick, click the button.
     def _pointer(self, perception, history):
         els = list(perception.elements.values())
         texts = [e for e in els if e.text and e.tag not in ("input", "select", "textarea")]

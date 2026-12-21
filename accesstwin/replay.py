@@ -66,7 +66,7 @@ def frame(persona, step, total):
         draw.ellipse([px - 12, py - 12, px + 12, py + 12], outline=color, width=5)
         draw.line([px - 18, py, px + 18, py], fill=color, width=3)
         draw.line([px, py - 18, px, py + 18], fill=color, width=3)
-    if marks.get("focus"):  # Fatima: the element the keyboard is on
+    if marks.get("focus"):  # Sarah: the element the keyboard is on
         x, y, w, h = (v * k for v in marks["focus"])
         draw.rectangle([x - 4, y - 4, x + w + 4, y + h + 4], outline=SUN, width=5)
     lines = [(f"\u201c{step.thought}\u201d", 24, WHITE)]

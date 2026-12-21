@@ -51,10 +51,10 @@ def page(title, style, body):
 
 
 def broken_form(error=""):
-    # Trap 1 (Fatima): the submit "button" is a div with an icon: no name, not reachable with Tab.
-    # Trap 2 (Jean): the field labels are very pale grey on white (contrast far too low).
-    # Trap 3 (Karim): the required "accept terms" checkbox is 9 x 9 pixels.
-    # Trap 4 (Lina): a wrong date gives a cryptic technical error.
+    # Trap 1 (Sarah): the submit "button" is a div with an icon: no name, not reachable with Tab.
+    # Trap 2 (George): the field labels are very pale grey on white (contrast far too low).
+    # Trap 3 (Mike): the required "accept terms" checkbox is 9 x 9 pixels.
+    # Trap 4 (Emma): a wrong date gives a cryptic technical error.
     err = f"<p class='error' role='alert'>{error}</p>" if error else ""
     body = f"""
     <h1>Open your BrokenBank account</h1>

@@ -18,15 +18,15 @@ class Issue:
 
 # Which problems block which visitor.
 RELEVANT = {
-    "fatima": {"keyboard-unreachable", "button-name", "label", "link-name", "aria-hidden-focus", "cryptic-error",
+    "sarah": {"keyboard-unreachable", "button-name", "label", "link-name", "aria-hidden-focus", "cryptic-error",
                "captcha-no-alternative", "image-alt", "input-image-alt", "role-img-alt", "svg-img-alt",
                "aria-input-field-name", "aria-command-name", "aria-toggle-field-name", "select-name",
                "frame-title", "nested-interactive", "scrollable-region-focusable", "focus-order-semantics",
                "aria-required-children", "aria-required-parent", "aria-valid-attr-value", "duplicate-id-aria"},
-    "jean": {"color-contrast", "pale-text", "cryptic-error", "link-in-text-block", "meta-viewport",
+    "george": {"color-contrast", "pale-text", "cryptic-error", "link-in-text-block", "meta-viewport",
              "captcha-no-alternative"},
-    "karim": {"target-size", "small-target"},
-    "lina": {"cryptic-error", "label", "captcha-no-alternative"},
+    "mike": {"target-size", "small-target"},
+    "emma": {"cryptic-error", "label", "captcha-no-alternative"},
 }
 
 FIXES = {

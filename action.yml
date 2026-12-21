@@ -18,7 +18,7 @@ inputs:
     default: "2"
   visitors:
     description: Comma list of visitors
-    default: fatima,jean,karim,lina
+    default: sarah,george,mike,emma
   min-score:
     description: Minimum share of journeys that must succeed (0 to 1)
     default: "1"

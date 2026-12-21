@@ -8,10 +8,10 @@ shows **who got stuck, where, and how to fix it**.
 
 | Visitor | Limits | Typical trap |
 |---|---|---|
-| 👁️ **Fatima**, blind | Keyboard only (Tab, Enter, Space, arrows), perceives the page through the accessibility tree (what a screen reader announces) | Clickable `<div>` buttons, unnamed icons |
-| 👴 **Jean**, 78, low vision | Sees a blurred page, cannot read low-contrast text | Pale labels and hints |
-| ✋ **Karim**, hand tremor | Every click lands 7.5–11 px away from where he aims: a 24 × 24 px target is always hit, a 9 × 9 px one never | Targets smaller than 24 × 24 px |
-| 📖 **Lina**, dyslexia | Understands short, plain sentences only | Technical error messages |
+| 👁️ **Sarah**, blind | Keyboard only (Tab, Enter, Space, arrows), perceives the page through the accessibility tree (what a screen reader announces) | Clickable `<div>` buttons, unnamed icons |
+| 👴 **George**, 78, low vision | Sees a blurred page, cannot read low-contrast text | Pale labels and hints |
+| ✋ **Mike**, hand tremor | Every click lands 7.5–11 px away from where he aims: a 24 × 24 px target is always hit, a 9 × 9 px one never | Targets smaller than 24 × 24 px |
+| 📖 **Emma**, dyslexia | Understands short, plain sentences only | Technical error messages |
 
 ## How it works
 
@@ -19,7 +19,7 @@ shows **who got stuck, where, and how to fix it**.
 for each visitor:
     perceive  -> what THIS visitor can perceive (accessibility tree, blurred screenshot, visible text)
     decide    -> Claude role-plays the visitor and returns the next action as JSON
-    act       -> Playwright performs it (keyboard only for Fatima, imprecise clicks for Karim…)
+    act       -> Playwright performs it (keyboard only for Sarah, imprecise clicks for Mike…)
 until the task succeeds, the visitor gives up, or the step limit is reached
 then audit the page where they stopped (axe-core + AccessTwin checks) and suggest the fix
 ```
@@ -129,7 +129,7 @@ barriers found and the limits: [study/STUDY.md](study/STUDY.md).
 ## Replays
 
 Every visit can be watched again as an animated GIF: what the visitor saw, the thought behind each move,
-where Karim's click really landed (green = hit, red = missed), what Fatima's screen reader announced,
+where Mike's click really landed (green = hit, red = missed), what Sarah's screen reader announced,
 and a final SUCCEEDED / BLOCKED card. The Streamlit app shows one replay per visitor with a download
 button; on the command line, `--replay DIR` saves them.
 
@@ -145,7 +145,7 @@ Tests (offline visitors, no API key): `pytest -q` (34 tests)
   of the form, unless the CAPTCHA is an image with no alternative and the visitor cannot see it (then it is the barrier).
 - **Bot walls and rate limits** ("Access denied", "Request rejected", "Too many requests") are detected and the visit
   is reported as *refused by the site*, not as an accessibility problem. AccessTwin does not try to get around them.
-- Cookie banners are closed before the visit (refusing cookies when the banner allows it); long pages are scrolled; Fatima uses the screen-reader element list
+- Cookie banners are closed before the visit (refusing cookies when the banner allows it); long pages are scrolled; Sarah uses the screen-reader element list
   ("rotor") to jump to named links, buttons and fields, like real screen-reader users do.
 
 ## The demo: BrokenBank

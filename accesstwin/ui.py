@@ -4,12 +4,12 @@ from html import escape
 
 INK, SUN, GREEN, RED, MUTED = "#13203b", "#f5a623", "#137a3a", "#c62828", "#5b6782"
 
-COLORS = {"fatima": "#6c5ce7", "jean": "#0984e3", "karim": "#e17055", "lina": "#00a383"}
+COLORS = {"sarah": "#6c5ce7", "george": "#0984e3", "mike": "#e17055", "emma": "#00a383"}
 TESTS = {
-    "fatima": "Keyboard only, screen reader: buttons need names, everything must be reachable with Tab.",
-    "jean": "Blurred screen, pale text disappears: labels must be dark enough to read.",
-    "karim": "Clicks land a few pixels off: small boxes and links get missed.",
-    "lina": "Reads simple words only: error messages must say what to do.",
+    "sarah": "Keyboard only, screen reader: buttons need names, everything must be reachable with Tab.",
+    "george": "Blurred screen, pale text disappears: labels must be dark enough to read.",
+    "mike": "Clicks land a few pixels off: small boxes and links get missed.",
+    "emma": "Reads simple words only: error messages must say what to do.",
 }
 
 CSS = f"""

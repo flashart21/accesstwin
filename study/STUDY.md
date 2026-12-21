@@ -1,7 +1,7 @@
 # AccessTwin on real public websites
 
-**What:** the four virtual visitors (Fatima, blind, keyboard and screen reader; Jean, 78, low vision; Karim, hand
-tremor; Lina, dyslexia) were each given one concrete "find information" task on eight public websites, starting from
+**What:** the four virtual visitors (Sarah, blind, keyboard and screen reader; George, 78, low vision; Mike, hand
+tremor; Emma, dyslexia) were each given one concrete "find information" task on eight public websites, starting from
 the home page. AccessTwin 1.0.0, Claude Haiku 5.5, safe mode on (nothing is ever submitted), 20 December 2026.
 
 **How to reproduce:** `python study/run_study.py` (about 15 minutes). Per-site Markdown reports are in this folder; the
@@ -13,16 +13,16 @@ Raw data: [`results.json`](results.json).
 | Site | Task | Visitors who succeeded | What AccessTwin found |
 |---|---|---|---|
 | gov.uk | How old must you be to apply for a provisional driving licence? | **4/4** | Nothing blocking. Every visitor quoted the answer (15 years and 9 months) in 5 to 7 steps. |
-| canada.ca | How to apply for Employment Insurance benefits | **4/4** | Nothing blocking. Lina needed 17 steps (long pages), the others 6 or 7. |
+| canada.ca | How to apply for Employment Insurance benefits | **4/4** | Nothing blocking. Emma needed 17 steps (long pages), the others 6 or 7. |
 | a11yproject.com | Find the accessibility checklist | **4/4** | Nothing blocking: the checklist is one clear link away (2 or 3 steps). |
-| w3.org/WAI | What is new in WCAG 2.2 | **3/4** | Jean (low vision, blurred screen) wandered into other W3C pages and ran out of steps; no barrier found where he stopped. |
-| ontario.ca | How to renew a driver's licence | **2/4** | Fatima and Jean found the page. Karim got lost in the menus. Lina hit a "too many requests" page from the site (a rate limit, not an accessibility problem: AccessTwin now reports such pages as *refused*). |
-| um6p.ma | How to apply to study at UM6P | **2/4** | Fatima and Karim reached the admissions page in 3 steps. **Jean was blocked by low-contrast text** on the admissions page (axe-core `color-contrast` and AccessTwin's `pale-text`). Lina was stuck on the same page, no barrier found for her. |
-| toronto.ca | Find the garbage and recycling collection schedule | **1/4** | Only Fatima, with the screen-reader list of links, found the schedule. Jean and Lina searched the home page without finding the way. Karim gave up too; the home page has 16 controls under 24 × 24 px (carousel buttons, WCAG 2.5.8), which AccessTwin reports as his barrier. He gave up while scrolling, not after missing a click, so this link is a likely cause, not a proof: the replay shows it. |
+| w3.org/WAI | What is new in WCAG 2.2 | **3/4** | George (low vision, blurred screen) wandered into other W3C pages and ran out of steps; no barrier found where he stopped. |
+| ontario.ca | How to renew a driver's licence | **2/4** | Sarah and George found the page. Mike got lost in the menus. Emma hit a "too many requests" page from the site (a rate limit, not an accessibility problem: AccessTwin now reports such pages as *refused*). |
+| um6p.ma | How to apply to study at UM6P | **2/4** | Sarah and Mike reached the admissions page in 3 steps. **George was blocked by low-contrast text** on the admissions page (axe-core `color-contrast` and AccessTwin's `pale-text`). Emma was stuck on the same page, no barrier found for her. |
+| toronto.ca | Find the garbage and recycling collection schedule | **1/4** | Only Sarah, with the screen-reader list of links, found the schedule. George and Emma searched the home page without finding the way. Mike gave up too; the home page has 16 controls under 24 × 24 px (carousel buttons, WCAG 2.5.8), which AccessTwin reports as his barrier. He gave up while scrolling, not after missing a click, so this link is a likely cause, not a proof: the replay shows it. |
 | cnss.ma | Find the customer service phone number | not counted | The site's firewall rejects the automated test browser ("Request Rejected") before any page is shown. Two other Moroccan public sites tried in the preparation (marocpme.gov.ma, service-public.ma) did the same. |
 
 **Overall:** 20 of 28 counted journeys succeeded. Where a visitor failed, AccessTwin names a barrier for that visitor
-in 2 cases (low contrast on um6p.ma for Jean, small targets on toronto.ca for Karim, the second one a likely cause rather than a proven one); in the other cases it says
+in 2 cases (low contrast on um6p.ma for George, small targets on toronto.ca for Mike, the second one a likely cause rather than a proven one); in the other cases it says
 "stuck, cause unclear" instead of inventing a cause.
 
 ## What this shows
@@ -31,7 +31,7 @@ in 2 cases (low contrast on um6p.ma for Jean, small targets on toronto.ca for Ka
   successes: AccessTwin does not cry wolf on good sites (this is also measured in the benchmark, see the README).
 - **The visitors are different, and that is the point.** On toronto.ca the blind visitor succeeded where the three
   sighted visitors did not: the screen-reader link list is a faster route than a long, busy home page. On um6p.ma
-  the same page worked for Fatima and Karim but not for Jean, because of its pale text.
+  the same page worked for Sarah and Mike but not for George, because of its pale text.
 - **A failure comes with a reason or with an honest "unclear".** A failure is only attributed to a barrier when the
   audit finds one that concerns that visitor on the page where they stopped.
 

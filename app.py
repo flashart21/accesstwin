@@ -185,9 +185,9 @@ with how_tab:
     st.markdown("""
 #### Automated checkers read the code. AccessTwin *uses* the site.
 
-1. **Perceive.** Each visitor gets only what they can perceive: Fatima hears the accessibility tree,
-   Jean sees a blurred screenshot where pale text disappears, Karim sees the page but his clicks drift,
-   Lina reads the text.
+1. **Perceive.** Each visitor gets only what they can perceive: Sarah hears the accessibility tree,
+   George sees a blurred screenshot where pale text disappears, Mike sees the page but his clicks drift,
+   Emma reads the text.
 2. **Decide.** Claude role-plays the visitor and chooses the next move: press Tab, click, type, scroll,
    or give up.
 3. **Act.** Playwright does it in a real Chromium browser, with the visitor's limits.

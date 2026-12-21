@@ -44,7 +44,7 @@ def _all(value):
 CASES = [
     Case("brokenbank-broken", "{local}/broken", "Create an account", _all("blocked"), "Welcome",
          "Each visitor meets one trap built for them.",
-         {"fatima": "keyboard-unreachable", "jean": "pale-text", "karim": "small-target", "lina": "cryptic-error"}),
+         {"sarah": "keyboard-unreachable", "george": "pale-text", "mike": "small-target", "emma": "cryptic-error"}),
     Case("brokenbank-fixed", "{local}/fixed", "Create an account", _all("success"), "Welcome",
          "The same form with the four traps fixed."),
     Case("govuk-passport", "https://www.gov.uk/renew-adult-passport", "Find out how much it costs to renew a passport",
@@ -61,14 +61,14 @@ CASES = [
     Case("w3c-bad-before", "https://www.w3.org/WAI/demos/bad/before/home.html",
          "Find the ticket prices on the tickets page", _all("any"),
          why="W3C's official demo: the INACCESSIBLE version. Not scored per visitor; compared with 'after'."),
-    # The survey form of the same demo. Only Fatima's answer was checked by hand: the 'before' text fields
+    # The survey form of the same demo. Only Sarah's answer was checked by hand: the 'before' text fields
     # have no label at all, a screen reader announces "edit text" for each of them.
     Case("w3c-survey-before", "https://www.w3.org/WAI/demos/bad/before/survey.html",
-         "Answer the city parks survey and send it", {"fatima": "blocked"},
-         why="W3C demo, INACCESSIBLE survey: unlabeled fields.", rules={"fatima": "label"}, visitors=("fatima",)),
+         "Answer the city parks survey and send it", {"sarah": "blocked"},
+         why="W3C demo, INACCESSIBLE survey: unlabeled fields.", rules={"sarah": "label"}, visitors=("sarah",)),
     Case("w3c-survey-after", "https://www.w3.org/WAI/demos/bad/after/survey.html",
-         "Answer the city parks survey and send it", {"fatima": "success"},
-         why="W3C demo, ACCESSIBLE survey (sending is stopped by safe mode).", visitors=("fatima",)),
+         "Answer the city parks survey and send it", {"sarah": "success"},
+         why="W3C demo, ACCESSIBLE survey (sending is stopped by safe mode).", visitors=("sarah",)),
 ]
 
 
