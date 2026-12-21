@@ -6,7 +6,7 @@ import re
 import textwrap
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 W, SHOT_H, BAR_H = 960, 768, 230
 INK, SUN, RED, GREEN, WHITE = (20, 33, 61), (242, 169, 59), (214, 40, 57), (47, 125, 79), (255, 255, 255)
@@ -55,6 +55,8 @@ def frame(persona, step, total):
     canvas = Image.new("RGB", (W, SHOT_H + BAR_H), INK)
     if jpeg:
         img = _shot(jpeg, W / 1000)
+        if getattr(persona, "view_blur", 0):  # show the page as this visitor sees it
+            img = img.filter(ImageFilter.GaussianBlur(persona.view_blur))
         canvas.paste(img.crop((0, 0, W, min(img.height, SHOT_H))), (0, 0))
     draw = ImageDraw.Draw(canvas)
     k = W / 1000
@@ -74,7 +76,8 @@ def frame(persona, step, total):
         lines.append((f"Screen reader: {marks['announce']}", 21, (201, 211, 230)))
     else:
         lines.append((step.outcome[:200], 21, (201, 211, 230)))
-    _caption(draw, SHOT_H, f"{persona.name}  ·  step {step.number}/{total}  ·  {persona.summary}", lines)
+    count = f"step {step.number}/{total}" if total else f"step {step.number}"
+    _caption(draw, SHOT_H, f"{persona.name}  ·  {count}  ·  {persona.summary}", lines)
     return canvas
 
 
@@ -101,6 +104,14 @@ def verdict_frame(visit, goal):
 
 def slug(text):
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:40] or "task"
+
+
+def jpeg(image, width=720, quality=72):
+    """A small JPEG of a frame, fast enough to refresh at every step of a live visit."""
+    img = image.resize((width, int(image.height * width / image.width)))
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", quality=quality)
+    return buf.getvalue()
 
 
 def make_gif(visit, goal, path=None, step_ms=1700, end_ms=4000):

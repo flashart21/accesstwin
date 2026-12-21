@@ -2,6 +2,7 @@
 
 import os
 import sys
+import time
 
 import streamlit as st
 
@@ -14,7 +15,7 @@ except ImportError:  # usually: Streamlit was started from another Python (Anaco
              "python -m playwright install chromium\npython -m streamlit run app.py\n```")
     st.stop()
 
-from accesstwin import html_report, replay, report, runner, ui
+from accesstwin import config, html_report, replay, report, runner, ui
 from accesstwin.personas import ALL
 
 st.set_page_config(page_title="AccessTwin", page_icon="♿", layout="wide")
@@ -23,6 +24,7 @@ st.markdown(ui.hero(), unsafe_allow_html=True)
 
 state = st.session_state
 state.setdefault("gifs", {})
+state.setdefault("timing", {})
 PERSONAS = {k: cls() for k, cls in ALL.items()}
 
 
@@ -39,25 +41,63 @@ def gif(goal, visit, tag):
 
 
 def run_live(url, goal, keys, brain, success=""):
-    """Run the visitors one after the other, with a card per visitor that follows the visit live."""
+    """Run the visitors one after the other and follow each visit live: what the visitor perceives,
+    what they think and do at every step, and a card per visitor with their status."""
     slots = dict(zip(keys, (c.empty() for c in st.columns(len(keys)))))
     for k in keys:
         card(slots[k], k, "wait", "Will start after the others.")
-    visits = []
+    banner = st.empty()
+    screen_col, log_col = st.columns([3, 2])
+    screen, bar, log = screen_col.empty(), log_col.empty(), log_col.empty()
+    visits, started = [], time.time()
     with runner.browser() as b:
         for k in keys:
+            persona = PERSONAS[k]
             card(slots[k], k, "run", "Opening the website…")
+            banner.markdown(ui.live_banner(persona, goal, url), unsafe_allow_html=True)
+            bar.progress(0.0, text=f"{persona.name} · opening the website")
+            log.markdown(ui.step_log(persona, []), unsafe_allow_html=True)
+            seen = []
 
-            def on_step(persona, step, k=k):
+            def on_step(p, step, k=k):
+                seen.append(step)
                 card(slots[k], k, "run", f"Step {step.number}: {step.thought}")
+                screen.image(replay.jpeg(replay.frame(p, step, 0)), use_container_width=True,
+                             caption=f"What {p.name} perceives and does, live")
+                bar.progress(min(step.number / config.MAX_STEPS, 1.0),
+                             text=f"{p.name} · step {step.number} (stops at {config.MAX_STEPS})")
+                log.markdown(ui.step_log(p, seen), unsafe_allow_html=True)
 
             v = runner.run_visit(b, url, goal, k, brain, success, on_step=on_step)
             card(slots[k], k, ui.state_of(v), v.reason)
+            if v.steps:
+                screen.image(replay.jpeg(replay.verdict_frame(v, goal)), use_container_width=True)
             visits.append(v)
+    banner.empty(), bar.empty()
+    state.timing[goal] = time.time() - started
     return visits
 
 
+def summary_metrics(results):
+    """Score, visitors blocked, barriers and WCAG criteria found, steps, time and tokens: one row."""
+    visits = [v for vs in results.values() for v in vs]
+    ok = sum(report.score(vs)[0] for vs in results.values())
+    total = sum(report.score(vs)[1] for vs in results.values())
+    found = [i for v in visits for i, _ in report.main_issues(v)]
+    criteria = {c.strip() for i in found for c in i.wcag.split(",") if c.strip()}
+    tokens = sum(v.usage.get("input_tokens", 0) + v.usage.get("output_tokens", 0) for v in visits)
+    seconds = sum(state.timing.get(g, 0) for g in results)
+    return ui.metrics([
+        (f"{ok}/{total}", "journeys completed"),
+        (len({i.rule for i in found}), "kinds of barrier found"),
+        (len(criteria), "WCAG criteria failed"),
+        (f"{seconds / 60:.1f} min" if seconds else "–", f"{sum(len(v.steps) for v in visits)} steps in all"),
+        (f"{tokens / 1000:.0f}k" if tokens else "0", "AI tokens used"),
+    ])
+
+
 def show_results(url, results, tag):
+    st.markdown(summary_metrics(results), unsafe_allow_html=True)
     for goal, visits in results.items():
         ok, total = report.score(visits)
         st.markdown(ui.score_box(ok, total, goal), unsafe_allow_html=True)
@@ -198,4 +238,11 @@ with how_tab:
 reported, never bypassed. **In your pipeline:** `pip install` it and use the GitHub Action to fail a build
 when visitors get stuck.
 """)
+    st.markdown("#### The four visitors and the standards they test")
+    st.markdown(ui.how_table(PERSONAS.values()), unsafe_allow_html=True)
+    st.markdown("")
+    st.markdown("**Verdicts need proof.** A success on a 'find information' task must quote the page; a block "
+                "must be explained by a barrier found for that visitor on the page where they stopped, otherwise "
+                "it is reported as *stuck, cause unclear*. Measured on cases with a known answer: 97 % of verdicts "
+                "are correct (see the benchmark in the README).")
     st.caption("A visitor who gets stuck is a strong signal, not a legal audit: confirm with real users.")

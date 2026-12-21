@@ -257,6 +257,7 @@ class George(Persona):
         "your bank. If you cannot understand what to do, you give up."
     )
     sees_screen = False  # George gets his own, blurred picture
+    view_blur = 2.2  # how his screen is drawn in the live view and the replays
     data = {"full name": "George Wilson", "email": "george.w@example.com", "date of birth": "1948-02-14"}
 
     def element_text(self, el):
