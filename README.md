@@ -141,6 +141,8 @@ Tests (offline visitors, no API key): `pytest -q` (34 tests)
 - **Safe mode** (on by default for every non-local site): any request that would send data is stopped, so no form is
   ever submitted. Reaching that point counts as finishing the journey, unless the visitor typed into a field the
   screen reader announced with no name (a form sent blindly is not a success).
+- **CAPTCHAs are never solved.** When a visitor reaches one, the test stops there: it counts as reaching the end
+  of the form, unless the CAPTCHA is an image with no alternative and the visitor cannot see it (then it is the barrier).
 - **Bot walls and rate limits** ("Access denied", "Request rejected", "Too many requests") are detected and the visit
   is reported as *refused by the site*, not as an accessibility problem. AccessTwin does not try to get around them.
 - Cookie banners are closed before the visit (refusing cookies when the banner allows it); long pages are scrolled; Fatima uses the screen-reader element list

@@ -88,6 +88,54 @@ def _submit_like(page, act, perception):
         return False
 
 
+CAPTCHA_FIELD_JS = """sel => {
+    const e = sel ? document.querySelector(sel) : document.activeElement;
+    if (!e || !['INPUT', 'TEXTAREA'].includes(e.tagName)) return false;
+    const label = e.labels && e.labels.length ? [...e.labels].map(l => l.innerText).join(' ') : '';
+    const text = [e.name, e.id, e.className, e.placeholder, e.getAttribute('aria-label'), e.title, label]
+        .join(' ').toLowerCase();
+    return /captcha|code (in|dans|de) l?.?image|dissimul|characters (in|shown in) the (image|picture)/.test(text);
+}"""
+
+
+def _empty_captcha(page):
+    """Is there a CAPTCHA answer box on the page that is still empty?"""
+    try:
+        return bool(page.evaluate(f"""() => {{ const isCaptcha = {CAPTCHA_FIELD_JS.replace('sel ? document.querySelector(sel) : document.activeElement', 'sel')};
+            return [...document.querySelectorAll('input, textarea')].some(e => !e.value && isCaptcha(e)); }}"""))
+    except Exception:
+        return False
+
+
+def _is_captcha_field(page, act, perception):
+    """Is the visitor about to answer a CAPTCHA? AccessTwin never solves one: they exist to stop robots."""
+    if act.action == "type_text":
+        el = perception.elements.get(act.element_id) if act.element_id >= 0 else None
+        sel = f'[data-at-id="{el.id}"]' if el else None
+    elif act.action == "click":
+        el = perception.elements.get(act.element_id)
+        if el is None or el.tag not in ("input", "textarea"):
+            return False
+        sel = f'[data-at-id="{el.id}"]'
+    else:
+        return False
+    try:
+        return bool(page.evaluate(CAPTCHA_FIELD_JS, sel))
+    except Exception:
+        return False
+
+
+def _at_captcha(page, persona_key):
+    """The visitor reached the CAPTCHA. The test stops here. If the CAPTCHA is an image with no alternative and
+    this visitor cannot solve such an image, it is a barrier; otherwise they reached the end of the form."""
+    image_only = any(i.rule == "captcha-no-alternative" for i in audit.own_checks(page))
+    if image_only and "captcha-no-alternative" in audit.RELEVANT.get(persona_key, set()):
+        return "blocked", ("The form ends with an image CAPTCHA and no audio or text alternative: "
+                           "this visitor cannot solve it.")
+    return "success", ("Reached the CAPTCHA at the end of the form. AccessTwin never solves CAPTCHAs, so the "
+                       "test stops here (nothing was typed in it, nothing was sent).")
+
+
 def describe(act):
     if act.action in ("click", "type_text") and act.element_id >= 0:
         extra = f' "{act.text}"' if act.text else ""
@@ -133,6 +181,7 @@ def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_st
         safe_mode.install(context)
     page = context.new_page()
     misses_in_a_row = 0
+    captcha_left = False  # was a CAPTCHA box still empty when the visitor sent the form?
     rejected = 0  # times the visitor said "done" and the check said "not yet"
     looking_around = 0  # clicks and scrolls in a row that neither changed the page nor filled anything
     try:
@@ -142,6 +191,10 @@ def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_st
         for number in range(1, (max_steps or config.MAX_STEPS) + 1):
             if _shows(page, success_text):
                 visit.status, visit.reason = "success", f'The page shows "{success_text}".'
+                break
+            if safe_mode and safe_mode.counts and safe_mode.stopped and captcha_left:
+                # the form went off without its CAPTCHA: judge it as reaching the CAPTCHA, not as sending it
+                visit.status, visit.reason = _at_captcha(page, persona_key)
                 break
             if safe_mode and safe_mode.counts and safe_mode.stopped:
                 ok, why = _confirm_sent(task, visit.steps, brain)
@@ -179,6 +232,12 @@ def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_st
             if safe_mode:
                 safe_mode.host = urlparse(page.url).hostname or ""
                 safe_mode.armed = _submit_like(page, act, perception)
+                if safe_mode.armed:  # after the send the page is gone: look now
+                    captcha_left = _empty_captcha(page)
+            if _is_captcha_field(page, act, perception):
+                visit.status, visit.reason = _at_captcha(page, persona_key)
+                visit.steps.append(Step(number, act.thought, describe(act), visit.reason, _shot(page)))
+                break
             before_url = page.url
             outcome = persona.execute(page, act, perception)
             settle(page, max_wait_ms=3000 if act.action in ("click", "press_enter", "press_space") else 0)

@@ -354,3 +354,27 @@ def test_rate_limit_and_firewall_pages_are_not_counted(browser):
     page.set_content("<h1>Renew a driver's licence</h1><p>You can renew online.</p>")
     assert not refused_by_site(page)
     page.close()
+
+
+def test_visitors_never_solve_a_captcha(browser):
+    from accesstwin import page_tools
+    from accesstwin.personas import Action, Perception
+    from accesstwin.runner import _at_captcha, _is_captcha_field
+    page = browser.new_page()
+    page.set_content('<form><label for=n>Name</label><input id=n>'
+                     '<img src="/image_captcha?sid=1" alt="Image CAPTCHA" width=180 height=60>'
+                     '<label for=c>Quel code est dissimulé dans l\'image ?</label><input id=c name=captcha_response>'
+                     '</form>')
+    els = {e.id: e for e in page_tools.list_elements(page)}
+    p = Perception("", elements=els)
+    name = next(e for e in els.values() if e.tag == "input" and page.locator(f'[data-at-id="{e.id}"]').get_attribute("id") == "n")
+    code = next(e for e in els.values() if e.tag == "input" and page.locator(f'[data-at-id="{e.id}"]').get_attribute("id") == "c")
+    assert not _is_captcha_field(page, Action("type_text", name.id, "Karim"), p)
+    assert _is_captcha_field(page, Action("type_text", code.id, "6B5SE"), p)
+    assert _at_captcha(page, "fatima")[0] == "blocked"  # image only: a barrier for her
+    assert _at_captcha(page, "karim")[0] == "success"  # he could read it: end of the form, not solved
+    from accesstwin.runner import _empty_captcha
+    assert _empty_captcha(page)  # a form sent now would go without its CAPTCHA
+    page.fill("#c", "x")
+    assert not _empty_captcha(page)
+    page.close()
