@@ -151,7 +151,9 @@ def b64_frame(persona, step):
 
 def announced(step):
     text = (step.marks or {}).get("announce") or step.outcome
-    return re.sub(r"^\s*-\s*", "", str(text)).strip()[:90]
+    text = re.sub(r"^\s*-\s*", "", str(text))
+    text = re.split(r":?\s*-\s*/url:", text)[0]  # the link's address is not what a screen reader says first
+    return text.strip()[:90]
 
 
 def run_live(url, goal, keys, brain, success, label):
