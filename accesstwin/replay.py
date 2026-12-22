@@ -9,7 +9,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 W, SHOT_H, BAR_H = 960, 768, 230
-INK, SUN, RED, GREEN, WHITE = (20, 33, 61), (242, 169, 59), (214, 40, 57), (47, 125, 79), (255, 255, 255)
+INK, SUN, RED, GREEN, WHITE = (22, 48, 42), (242, 169, 59), (180, 81, 58), (29, 92, 76), (255, 255, 255)
 
 FONT_PATHS = [
     "/System/Library/Fonts/Supplemental/Arial.ttf",  # macOS
@@ -49,10 +49,11 @@ def _caption(draw, top, title, lines, color=WHITE):
         y += 6
 
 
-def frame(persona, step, total):
+def screen(persona, step):
+    """The browser window as this visitor perceives it, with the focus or the click drawn on it."""
     marks = step.marks or {}
     jpeg = marks.get("shot") or step.screenshot
-    canvas = Image.new("RGB", (W, SHOT_H + BAR_H), INK)
+    canvas = Image.new("RGB", (W, SHOT_H), (238, 242, 240))
     if jpeg:
         img = _shot(jpeg, W / 1000)
         if getattr(persona, "view_blur", 0):  # show the page as this visitor sees it
@@ -71,13 +72,25 @@ def frame(persona, step, total):
     if marks.get("focus"):  # Sarah: the element the keyboard is on
         x, y, w, h = (v * k for v in marks["focus"])
         draw.rectangle([x - 4, y - 4, x + w + 4, y + h + 4], outline=SUN, width=5)
+    return canvas
+
+
+def spoken(text):
+    """What a screen reader says, without the link address the accessibility tree adds."""
+    text = re.sub(r"^\s*-\s*", "", str(text or ""))
+    return re.split(r":?\s*-\s*/url:", text)[0].strip()
+
+
+def frame(persona, step, total):
+    canvas = Image.new("RGB", (W, SHOT_H + BAR_H), INK)
+    canvas.paste(screen(persona, step), (0, 0))
+    draw = ImageDraw.Draw(canvas)
+    marks = step.marks or {}
     lines = [(f"\u201c{step.thought}\u201d", 24, WHITE)]
     if marks.get("announce"):
-        lines.append((f"Screen reader: {marks['announce']}", 21, (201, 211, 230)))
-    else:
-        lines.append((step.outcome[:200], 21, (201, 211, 230)))
-    count = f"step {step.number}/{total}" if total else f"step {step.number}"
-    _caption(draw, SHOT_H, f"{persona.name}  ·  {count}  ·  {persona.summary}", lines)
+        lines.append((f"Screen reader: {spoken(marks['announce'])[:120]}", 21, (201, 222, 214)))
+    count = f"step {step.number} of {total}" if total else f"step {step.number}"
+    _caption(draw, SHOT_H, f"{persona.name}  ·  {count}", lines)
     return canvas
 
 
@@ -90,15 +103,16 @@ def verdict_frame(visit, goal):
         img = _shot(last, W / 1000).crop((0, 0, W, SHOT_H)).point(lambda v: int(v * 0.35))
         canvas.paste(img, (0, 0))
     draw = ImageDraw.Draw(canvas)
-    word, color = ("SUCCEEDED", GREEN) if ok else ("NOT COUNTED", SUN) if visit.status == "refused" else ("BLOCKED", RED)
+    word, color = (("Made it", (120, 200, 160)) if ok else ("Not counted", SUN) if visit.status == "refused"
+                   else ("Stuck", SUN) if visit.status == "stuck" else ("Blocked", (232, 140, 118)))
     draw.text((60, 240), word, font=_font(84, bold=True), fill=color)
-    draw.text((60, 350), f"{p.name}, {p.summary}", font=_font(30, bold=True), fill=WHITE)
-    draw.text((60, 400), f"Task: {goal}", font=_font(26), fill=SUN)
+    draw.text((60, 350), p.name, font=_font(30, bold=True), fill=WHITE)
+    draw.text((60, 400), goal, font=_font(26), fill=(201, 222, 214))
     y = 460
     for row in textwrap.wrap(visit.reason, width=62)[:6]:
         draw.text((60, y), row, font=_font(26), fill=WHITE)
         y += 36
-    draw.text((60, SHOT_H + BAR_H - 60), "AccessTwin", font=_font(24, bold=True), fill=SUN)
+    draw.text((60, SHOT_H + BAR_H - 60), "AccessTwin", font=_font(24, bold=True), fill=(201, 222, 214))
     return canvas
 
 

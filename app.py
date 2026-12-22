@@ -2,14 +2,10 @@
 
 Four screens, one at a time: home, live visits, report, method and standards."""
 
-import base64
 import os
 import re
-import queue
 import sys
-import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
 
 import streamlit as st
 
@@ -22,7 +18,7 @@ except ImportError:  # usually: Streamlit was started from another Python (Anaco
              "python -m playwright install chromium\npython -m streamlit run app.py\n```")
     st.stop()
 
-from accesstwin import config, html_report, replay, report, runner, ui
+from accesstwin import config, html_report, live as background, people, replay, report, runner, ui
 from accesstwin.personas import ALL
 
 st.set_page_config(page_title="AccessTwin", layout="wide")
@@ -32,22 +28,25 @@ state = st.session_state
 PERSONAS = {k: cls() for k, cls in ALL.items()}
 DEMO = "http://127.0.0.1:5001"
 SOURCE = "https://github.com/flashart21/accesstwin"
-for k, v in {"screen": "home", "gifs": {}, "timing": {}, "url": "canada.ca", "task": "Renew a passport",
+for k, v in {"screen": "home", "gifs": {}, "timing": {}, "url": "canada.ca", "task": "Find how to renew a passport",
              "success": "", "mode": "own",
              "brain": "claude" if os.getenv("ANTHROPIC_API_KEY") else "offline"}.items():
     state.setdefault(k, v)
 for k in PERSONAS:
     state.setdefault(f"use-{k}", True)
 
-# A click while a test runs restarts this script: the old run can no longer show anything, so stop its visitors.
-if state.get("running"):
-    state.stop_event.set()
-    state.running = False
-    state.screen = "home"
-    state.notice = "The test was stopped."
+
+
+def stop_run():
+    run = state.get("run")
+    if run and not run.done:
+        run.stop.set()
 
 
 def go(screen):
+    if screen != "live":  # leaving the live screen ends the test that was showing there
+        stop_run()
+        state.run = None
     state.screen = screen
 
 
@@ -108,26 +107,29 @@ def address(text):
 
 
 def start(kind):
-    state.job = kind
-    state.screen = "live"
+    stop_run()
+    state.job, state.run, state.screen = kind, None, "live"
 
 
 def home():
-    st.markdown(ui.title("See where your website stops people."), unsafe_allow_html=True)
-    if state.get("notice"):
-        st.info(state.pop("notice"))
-    if state.get("error"):
-        st.error(state.pop("error"))
+    st.markdown(ui.hero(), unsafe_allow_html=True)
     ready = state.url.strip() and (state.task.strip() or state.mode == "auto") and any(
         state[f"use-{k}"] for k in PERSONAS)
     with st.container(horizontal=True, key="search", vertical_alignment="center", gap="small"):
         st.text_input("Website address", key="url", placeholder="yourwebsite.com", label_visibility="collapsed")
-        st.text_input("What should visitors do?", key="task", placeholder="What should visitors do?",
+        st.text_input("What should visitors do?", key="task", placeholder="Find how to...",
                       label_visibility="collapsed", disabled=state.mode == "auto")
         st.button("Start", type="primary", disabled=not ready, on_click=start, args=("test",))
-    with st.container(horizontal=True, key="demo"):
-        st.button("Watch the demo", type="tertiary", on_click=start, args=("demo",))
-    st.markdown(ui.home_strip(), unsafe_allow_html=True)
+    if state.get("notice"):
+        st.info(state.pop("notice"))
+    if state.get("error"):
+        st.error(state.pop("error"))
+    with st.container(horizontal=True, key="sec", vertical_alignment="center"):
+        st.markdown("<div class='sec'>The same page, for five people</div>", unsafe_allow_html=True)
+        st.space("stretch")
+        st.button("Watch the demo", type="primary", key="demo-btn", on_click=start, args=("demo",))
+    st.markdown(ui.cards(), unsafe_allow_html=True)
+    st.markdown(ui.band(), unsafe_allow_html=True)
     with st.expander("Options"):
         o1, o2 = st.columns(2, gap="large")
         with o1:
@@ -144,106 +146,109 @@ def home():
 
 
 # ------------------------------------------------------------------------------------------------ live
-def b64_frame(persona, step):
-    return base64.b64encode(replay.jpeg(replay.frame(persona, step, 0).crop((0, 0, replay.W, 600)),
-                                        width=720)).decode()
+FOLLOW_EVERY = 4  # seconds: without a click, the stage moves to whoever acted last, at most this often
 
 
-def announced(step):
-    text = (step.marks or {}).get("announce") or step.outcome
-    text = re.sub(r"^\s*-\s*", "", str(text))
-    text = re.split(r":?\s*-\s*/url:", text)[0]  # the link's address is not what a screen reader says first
-    return text.strip()[:90]
-
-
-def run_live(url, goal, keys, brain, success, label):
-    """All visitors at once, one browser each; each panel follows one visit live."""
-    ensure_demo(url)
-    stop = state.stop_event = threading.Event()
-    state.running = True
-    area = st.empty()
-    with area.container():
-        t, s = st.columns([6, 1], vertical_alignment="center")
-        t.markdown(ui.title(goal, left=True), unsafe_allow_html=True)
-        note = t.empty()
-        s.button("Stop", key=f"stop-{label}", use_container_width=True)
-        cols = st.columns(4, gap="medium")
-        slots = {k: (col.empty(), col.empty()) for col, k in zip(cols, keys)}
-    for _ in range(12):  # replace what the previous screen left below, so nothing stale shows during the visits
-        st.empty()
-    reader = []
-    for k in keys:
-        panel, cap = slots[k]
-        panel.markdown(ui.live_panel_reader([]) if k == "sarah" else ui.live_panel_wait(), unsafe_allow_html=True)
-        cap.markdown(ui.live_caption(PERSONAS[k], "run", "Opening the website"), unsafe_allow_html=True)
-
-    events, visits, started = queue.Queue(), {}, time.time()
-    pool = ThreadPoolExecutor(max_workers=len(keys))
-    try:
-        jobs = {pool.submit(runner.visit_alone, url, goal, k, brain, success, None,
-                            lambda p, step: events.put((p, step)), stop): k for k in keys}
-        while len(visits) < len(keys):
-            note.markdown(ui.sub(f"{label}{url}"), unsafe_allow_html=True)
-            latest = {}
-            while not events.empty():
-                p, step = events.get()
-                latest[p.key] = (p, step)
-                if p.key == "sarah":
-                    reader.append(announced(step))
-            for k, (p, step) in latest.items():
-                if k in visits:
-                    continue
-                panel, cap = slots[k]
-                panel.markdown(ui.live_panel_reader(reader) if k == "sarah" else ui.live_panel_image(b64_frame(p, step)),
-                               unsafe_allow_html=True)
-                cap.markdown(ui.live_caption(p, "run", step.thought), unsafe_allow_html=True)
-            for job, k in jobs.items():
-                if k in visits or not job.done():
-                    continue
-                try:
-                    v = job.result()
-                except Exception as e:  # one visitor's failure must not end the others' visits
-                    v = error_visit(k, e)
-                visits[k] = v
-                slots[k][1].markdown(ui.live_caption(v.persona, ui.state_of(v), v.reason), unsafe_allow_html=True)
-            time.sleep(0.25)
-    finally:
-        if len(visits) < len(keys):
-            stop.set()
-        pool.shutdown(wait=False)
-    state.running = False
-    state.timing[goal] = state.timing.get(goal, 0) + time.time() - started
-    area.empty()
-    return [visits[k] for k in keys]
-
-
-def live():
+def new_run():
     keys = [k for k in PERSONAS if state[f"use-{k}"]]
-    brain = state.brain
-    state.timing, state.gifs = {}, {}
-    try:
-        if state.get("job") == "demo":
-            task, keys = "Create an account", list(PERSONAS)
-            out = {}
-            for label, path in (("Before the fix: ", "/broken"), ("After the fix: ", "/fixed")):
-                out[label] = run_live(DEMO + path, task, keys, brain, "Welcome", label)
-            state.result = {"kind": "demo", "task": task, "url": DEMO, "before": out["Before the fix: "],
-                            "after": out["After the fix: "]}
-        else:
-            url, success = address(state.url), state.success.strip()
-            if state.mode == "auto":
-                with st.spinner("Finding the main tasks"):
-                    goals = [t.goal for t in runner.discover_tasks(url, state.get("n_tasks", 2), brain)]
-            else:
-                goals = [state.task.strip()]
-            results = {g: run_live(url, g, keys, brain, success if state.mode == "own" else "", "") for g in goals}
-            state.result = {"kind": "test", "url": url, "results": results}
+    brain, job = state.brain, state.get("job")
+    if job == "demo":
+        keys = list(PERSONAS)
+
+        def plan():
+            ensure_demo(DEMO)
+            return [background.Phase("Before the fix", DEMO + "/broken", "Create an account", "Welcome"),
+                    background.Phase("After the fix", DEMO + "/fixed", "Create an account", "Welcome")]
+    else:
+        url, mode, n = address(state.url), state.mode, state.get("n_tasks", 2)
+        success = state.success.strip() if mode == "own" else ""
+        task = state.task.strip()
+
+        def plan():
+            ensure_demo(url)
+            goals = [t.goal for t in runner.discover_tasks(url, n, brain)] if mode == "auto" else [task]
+            return [background.Phase("", url, g, success) for g in goals]
+    state.sel, state.pinned, state.sel_at, state.expand = keys[0], False, 0.0, False
+    state.gifs = {}
+    return background.LiveRun(plan, keys, brain, ui.state_of, error_visit).start()
+
+
+def choose(key):
+    state.sel, state.pinned = key, True
+
+
+def toggle_expand():
+    state.expand = not state.get("expand", False)
+
+
+def finish(run):
+    """The run has ended: show the report, or say why there is none."""
+    state.run = None
+    if run.error:
+        state.error, state.screen = friendly(run.error), "home"
+    elif run.stopped:
+        state.notice, state.screen = "The test was stopped.", "home"
+    elif state.get("job") == "demo":
+        (b, before), (a, after) = run.results
+        state.result = {"kind": "demo", "task": b.goal, "url": DEMO, "before": before, "after": after}
         state.screen = "report"
-    except Exception as e:
-        state.running = False
-        state.error = friendly(e)
-        state.screen = "home"
-    st.rerun()
+    else:
+        state.result = {"kind": "test", "url": run.results[0][0].url if run.results else address(state.url),
+                        "results": {p.goal: visits for p, visits in run.results}}
+        state.screen = "report"
+
+
+@st.fragment(run_every=0.7)
+def live_view():
+    run = state.get("run")
+    if run is None:
+        return
+    if run.done:
+        finish(run)
+        st.rerun(scope="app")
+    phase, tracks = run.phase, dict(run.tracks)
+    goal = phase.goal if phase else ("Finding the main tasks" if state.mode == "auto" else state.task)
+    t, s = st.columns([6, 1], vertical_alignment="center")
+    t.markdown(ui.title(goal, left=True, extra="live-t"), unsafe_allow_html=True)
+    if phase:
+        label = f"{phase.label}: " if phase.label else ""
+        t.markdown(f"<div class='phase'>{label}{phase.url}</div>", unsafe_allow_html=True)
+    s.button("Stop", key="stop", on_click=stop_run, use_container_width=True, disabled=run.stopped)
+    if not tracks:
+        st.markdown(ui.stage("", "", "Opening the website", "run"), unsafe_allow_html=True)
+        return
+    now = time.time()
+    if state.sel not in tracks:
+        state.sel = next(iter(tracks))
+    if not state.pinned and run.last in tracks and run.last != state.sel and now - state.sel_at >= FOLLOW_EVERY:
+        state.sel, state.sel_at = run.last, now
+    k = state.sel
+    tr = tracks[k]
+    big = ui.stage(tr.name, tr.big, tr.thought, tr.state, tr.lines if k == "sarah" else None)
+    if state.get("expand"):
+        st.markdown(big, unsafe_allow_html=True)
+        st.button("Back to the four visitors", key="unexpand", on_click=toggle_expand)
+        return
+    with st.container(key="stagecols"):
+        left, right = st.columns([1, 0.36], gap="medium")
+    with left:
+        st.markdown(big, unsafe_allow_html=True)
+        st.button("Expand", key="expand-btn", on_click=toggle_expand)
+    with right, st.container(key="side"):
+        for key, tr in tracks.items():
+            with st.container(key=f"pick-{key}"):
+                st.markdown(ui.pick(key, tr.name, tr.thumb, tr.state, key == k), unsafe_allow_html=True)
+                st.button(f"Show {tr.name}", key=f"show-{key}", on_click=choose, args=(key,))
+
+
+def live_screen():
+    if state.get("run") is None:
+        try:
+            state.run = new_run()
+        except Exception as e:
+            state.error, state.screen = friendly(e), "home"
+            st.rerun()
+    live_view()
 
 
 # ------------------------------------------------------------------------------------------------ report
@@ -265,8 +270,9 @@ def visitor_rows(visits, tag):
                 text = " ".join(dict.fromkeys(ui.plain(issue) for issue, _ in issues))
             else:
                 text = ui.short(v.reason, 90) + "."
-            a, b, c = st.columns([1.3, 5, 1.2], vertical_alignment="center")
-            a.markdown(f"<div class='vname'>{v.persona.name}</div>", unsafe_allow_html=True)
+            a, b, c = st.columns([1.6, 5, 1.2], vertical_alignment="center")
+            a.markdown(f"<div class='who-row'>{people.head(v.persona.key, 58)}<span class='vname'>"
+                       f"{v.persona.name}</span></div>", unsafe_allow_html=True)
             color = ui.CLAY if s in ("ko", "unclear") else ui.INK
             b.markdown(f"<div class='plain' style='color:{color}'>{text}</div>", unsafe_allow_html=True)
             key = f"fix-{tag}-{v.persona.key}"
@@ -308,24 +314,43 @@ def report_screen():
         url = f"{DEMO}/broken"
     else:
         results = r["results"]
-        ok = sum(report.score(vs)[0] for vs in results.values())
-        n = sum(report.score(vs)[1] for vs in results.values())
-        title = "Everyone made it." if n and ok == n else f"{ok} of {n} people made it."
+        every = [v for vs in results.values() for v in vs]
+        ok, n = report.score(every)
+        refused = sum(v.status == "refused" for v in every)
+        counted = [v for v in every if v.status != "refused"]
+        unclear = bool(counted) and all(v.status == "stuck" for v in counted)
+        if unclear:
+            title = "No clear result"
+        elif not counted:
+            title = "The website refused the test"
+        else:
+            title = "Everyone made it." if ok == n else f"{ok} of {n} people made it."
         url = r["url"]
     t, d = st.columns([5, 1.3], vertical_alignment="center")
     t.markdown(ui.title(title, left=True), unsafe_allow_html=True)
-    d.download_button("Download report", html_report.as_html(url, results), "accesstwin-report.html",
+    if state.get("report_for") is not r:  # the report embeds every replay: build it once, not on every click
+        state.report_html, state.report_for = html_report.as_html(url, results), r
+    d.download_button("Download report", state.report_html, "accesstwin-report.html",
                       mime="text/html", use_container_width=True)
     if r["kind"] == "demo":
         st.markdown(ui.duo(b, a, n), unsafe_allow_html=True)
         visitor_rows(r["before"], "before")
         replays("before", r["task"], r["before"])
     else:
+        notes = []
+        if unclear:
+            notes.append("No barrier was found. Try a more precise task.")
+        if refused:
+            notes.append(f"The website refused the test browser for {refused} of {len(every)} visits; "
+                         "they are not counted.")
+        for line in notes:
+            st.markdown(f"<div class='note'>{line}</div>", unsafe_allow_html=True)
         for goal, visits in results.items():
             ok, n = report.score(visits)
             if len(results) > 1:
                 st.markdown(ui.sub(goal), unsafe_allow_html=True)
-            st.markdown(ui.one(ok, n, "made it"), unsafe_allow_html=True)
+            if n and not unclear:
+                st.markdown(ui.one(ok, n, "made it"), unsafe_allow_html=True)
             visitor_rows(visits, f"t-{goal}")
             replays("test", goal, visits)
     st.button("Test another website", type="tertiary", key="again", on_click=go, args=("home",))
@@ -335,6 +360,8 @@ def report_screen():
 def method_screen():
     st.markdown(ui.title("How it works", left=True), unsafe_allow_html=True)
     st.markdown(ui.how(PERSONAS.values()), unsafe_allow_html=True)
+    st.markdown("<div class='calm'>One in six people in the world, about 1.3 billion (16 %), lives with a "
+                "significant disability. Source: World Health Organization, 2023.</div>", unsafe_allow_html=True)
     st.markdown("<div class='calm'>Each visitor gets only what they can perceive. Claude plays the visitor, a real "
                 "browser does the clicks, and axe-core names the WCAG criterion that stopped them.</div>"
                 "<div class='calm'>On 90 test cases with a known answer, 87 verdicts were correct (97 %), measured on "
@@ -344,5 +371,8 @@ def method_screen():
 
 
 # ------------------------------------------------------------------------------------------------ page
+if state.screen == "home":  # the header sits on the dark hero
+    st.markdown("<style>.st-key-top button p {color: #fff !important}"
+                ".st-key-top button:hover p {color: #cfe0d9 !important}</style>", unsafe_allow_html=True)
 header()
-{"home": home, "live": live, "report": report_screen, "method": method_screen}[state.screen]()
+{"home": home, "live": live_screen, "report": report_screen, "method": method_screen}[state.screen]()
