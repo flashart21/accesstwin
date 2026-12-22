@@ -10,27 +10,41 @@ from html import escape
 from . import __version__, replay
 from .report import LABEL, main_issues, score, steps_text
 
-STYLE = """
-body{font-family:"Public Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;margin:0;background:#fff;
-color:#10151c;font-size:16px;line-height:1.5}
-header{border-bottom:1px solid #d5dae1;padding:28px 48px 22px}
-header h1{margin:0 0 4px;font-size:30px;letter-spacing:-.02em} header p{margin:2px 0;color:#4b5563}
-.big{font-size:46px;font-weight:700;letter-spacing:-.02em}
-.good{color:#11693f} .bad{color:#b3261e}
-main{max-width:1440px;margin:0 auto;padding:12px 48px 60px}
-h2{margin-top:36px;font-size:22px;border-bottom:2px solid #10151c;padding-bottom:8px}
-table{width:100%;border-collapse:collapse;margin:8px 0 18px}
-th{text-align:left;font-size:14px;color:#4b5563;padding:10px 12px;border-bottom:2px solid #10151c}
-td{padding:12px;border-bottom:1px solid #d5dae1;vertical-align:top}
-.muted{color:#4b5563;font-size:14px}
-.ok{color:#11693f;font-weight:700} .ko{color:#b3261e;font-weight:700}
-details{border:1px solid #d5dae1;border-radius:4px;padding:12px 16px;margin:12px 0}
+def _font():
+    """Figtree, embedded so the downloaded report looks the same offline."""
+    import base64
+    from pathlib import Path
+    f = Path(__file__).resolve().parent.parent / "static" / "fonts" / "figtree.woff2"
+    if not f.exists():
+        return ""
+    data = base64.b64encode(f.read_bytes()).decode()
+    return ('@font-face{font-family:"Figtree";font-weight:300 900;'
+            f'src:url(data:font/woff2;base64,{data}) format("woff2")}}')
+
+
+STYLE = _font() + """
+body{font-family:"Figtree",Arial,sans-serif;margin:0;background:#e8f0ec;color:#16302a;font-size:18px;line-height:1.5}
+header{padding:56px 48px 8px;max-width:1440px;margin:0 auto;box-sizing:border-box}
+header h1{margin:0 0 10px;font-size:52px;font-weight:700;line-height:1.05;letter-spacing:-.035em}
+header p{margin:2px 0;color:#4d6660}
+.big{font-size:64px;font-weight:700;letter-spacing:-.03em}
+.good{color:#1d5c4c} .bad{color:#b4513a}
+main{max-width:1440px;margin:0 auto;padding:12px 48px 60px;box-sizing:border-box}
+h2{margin:36px 0 14px;font-size:28px;letter-spacing:-.02em}
+table{width:100%;border-collapse:separate;border-spacing:0;margin:8px 0 18px;background:#fff;border-radius:26px;
+padding:14px 28px;box-sizing:border-box}
+th{text-align:left;font-size:15px;font-weight:600;color:#4d6660;padding:12px;border-bottom:1px solid #e3ebe7}
+td{padding:16px 12px;border-bottom:1px solid #e3ebe7;vertical-align:top}
+tr:last-child td{border-bottom:0}
+.muted{color:#4d6660;font-size:15px}
+.ok{color:#1d5c4c;font-weight:700} .ko{color:#b4513a;font-weight:700}
+details{background:#fff;border-radius:26px;padding:18px 28px;margin:12px 0}
 summary{cursor:pointer;font-weight:600}
-img.replay{max-width:720px;width:100%;border:1px solid #d5dae1;margin-top:10px}
-code{display:block;white-space:pre-wrap;background:#f1f4f8;color:#10151c;padding:8px 10px;border-radius:4px;
-font-family:ui-monospace,Menlo,monospace;font-size:13.5px;margin-top:6px}
+img.replay{max-width:720px;width:100%;border-radius:18px;margin-top:12px}
+code{display:block;white-space:pre-wrap;background:#e8f0ec;color:#16302a;padding:10px 14px;border-radius:14px;
+font-family:ui-monospace,Menlo,monospace;font-size:15px;margin-top:8px}
 ol{padding-left:22px} li{margin:4px 0}
-footer{color:#4b5563;font-size:14px;margin-top:40px;border-top:1px solid #d5dae1;padding-top:14px}
+footer{color:#4d6660;font-size:15px;margin-top:40px}
 """
 
 
