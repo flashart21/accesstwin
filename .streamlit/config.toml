@@ -1,8 +1,12 @@
 [theme]
-primaryColor = "#e8901a"
-backgroundColor = "#f4f6fb"
+primaryColor = "#1d5c4c"
+backgroundColor = "#e8f0ec"
 secondaryBackgroundColor = "#ffffff"
-textColor = "#13203b"
+textColor = "#16302a"
+base = "light"
+
+[server]
+enableStaticServing = true
 
 [browser]
 gatherUsageStats = false

@@ -11,50 +11,47 @@ from . import __version__, replay
 from .report import LABEL, main_issues, score, steps_text
 
 STYLE = """
-body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f4f6fb;color:#13203b}
-header{background:#13203b;color:#fff;padding:28px 40px}
-header h1{margin:0 0 6px;font-size:28px} header p{margin:2px 0;color:#c9d3e6}
-.big{font-size:44px;font-weight:700;color:#f5a623}
-main{max-width:1100px;margin:0 auto;padding:24px 40px 60px}
-h2{margin-top:36px;border-bottom:2px solid #dfe5f1;padding-bottom:6px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
-.card{background:#fff;border-radius:12px;padding:16px;box-shadow:0 1px 3px #0001}
-.card h3{margin:0 0 4px} .muted{color:#5b6782;font-size:14px}
-.ok{color:#137a3a;font-weight:700} .ko{color:#c62828;font-weight:700}
-details{background:#fff;border-radius:12px;padding:12px 16px;margin:12px 0;box-shadow:0 1px 3px #0001}
+body{font-family:"Public Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;margin:0;background:#fff;
+color:#10151c;font-size:16px;line-height:1.5}
+header{border-bottom:1px solid #d5dae1;padding:28px 48px 22px}
+header h1{margin:0 0 4px;font-size:30px;letter-spacing:-.02em} header p{margin:2px 0;color:#4b5563}
+.big{font-size:46px;font-weight:700;letter-spacing:-.02em}
+.good{color:#11693f} .bad{color:#b3261e}
+main{max-width:1440px;margin:0 auto;padding:12px 48px 60px}
+h2{margin-top:36px;font-size:22px;border-bottom:2px solid #10151c;padding-bottom:8px}
+table{width:100%;border-collapse:collapse;margin:8px 0 18px}
+th{text-align:left;font-size:14px;color:#4b5563;padding:10px 12px;border-bottom:2px solid #10151c}
+td{padding:12px;border-bottom:1px solid #d5dae1;vertical-align:top}
+.muted{color:#4b5563;font-size:14px}
+.ok{color:#11693f;font-weight:700} .ko{color:#b3261e;font-weight:700}
+details{border:1px solid #d5dae1;border-radius:4px;padding:12px 16px;margin:12px 0}
 summary{cursor:pointer;font-weight:600}
-img.replay{max-width:100%;border-radius:8px;margin-top:10px}
-.issue{border-left:4px solid #f5a623;padding:6px 12px;margin:10px 0;background:#fffaf0}
-code{display:block;white-space:pre-wrap;background:#13203b;color:#e6ecf7;padding:8px;border-radius:6px;
-font-size:13px;margin-top:6px}
+img.replay{max-width:720px;width:100%;border:1px solid #d5dae1;margin-top:10px}
+code{display:block;white-space:pre-wrap;background:#f1f4f8;color:#10151c;padding:8px 10px;border-radius:4px;
+font-family:ui-monospace,Menlo,monospace;font-size:13.5px;margin-top:6px}
 ol{padding-left:22px} li{margin:4px 0}
-footer{color:#5b6782;font-size:13px;margin-top:40px}
+footer{color:#4b5563;font-size:14px;margin-top:40px;border-top:1px solid #d5dae1;padding-top:14px}
 """
 
 
-def _visit(v, goal):
-    p = v.persona
+def _row(v):
+    issues = main_issues(v)
     ok = v.status == "success"
-    parts = [f'<div class="card"><h3>{escape(p.emoji)} {escape(p.name)}</h3>',
-             f'<div class="muted">{escape(p.summary)}</div>',
-             f'<p class="{"ok" if ok else "muted" if v.status == "refused" else "ko"}">{escape(LABEL.get(v.status, v.status))}</p>',
-             f"<p>{escape(v.reason)}</p>"]
+    cls = "ok" if ok else "muted" if v.status == "refused" else "ko"
+    what = escape(v.reason)
+    wcag = "<br>".join(escape(i.wcag) for i, _ in issues) or "–"
+    fix = "".join(f"{escape(i.fix)}<code>{escape(i.snippet)}</code>" for i, _ in issues) or "–"
+    return (f'<tr><td><b>{escape(v.persona.name)}</b><div class="muted">{escape(v.persona.summary)}</div></td>'
+            f'<td><span class="{cls}">{escape(LABEL.get(v.status, v.status))}</span><br>{what}</td>'
+            f"<td>{wcag}</td><td>{fix}</td></tr>")
+
+
+def _details(v, goal):
+    p = v.persona
+    rows = [f"<details><summary>{escape(p.name)}: replay and every step ({steps_text(v)})</summary>"]
     if v.steps:
         gif = base64.b64encode(replay.make_gif(v, goal)).decode()
-        parts.append(f'<img class="replay" alt="Replay of {escape(p.name)}\'s visit" '
-                     f'src="data:image/gif;base64,{gif}">')
-    parts.append("</div>")
-    return "".join(parts)
-
-
-def _details(v):
-    p = v.persona
-    rows = [f"<details><summary>{escape(p.emoji)} {escape(p.name)}: {steps_text(v)}, "
-            f"{escape(LABEL.get(v.status, v.status))}</summary>"]
-    for issue, count in main_issues(v):
-        where = f" ({count} places)" if count > 1 else ""
-        rows.append(f'<div class="issue"><b>{escape(issue.title)}</b>{where} <span class="muted">WCAG '
-                    f"{escape(issue.wcag)}</span><br>Fix: {escape(issue.fix)}<code>{escape(issue.snippet)}</code></div>")
+        rows.append(f'<img class="replay" alt="Replay of {escape(p.name)}\'s visit" src="data:image/gif;base64,{gif}">')
     rows.append("<ol>")
     for s in v.steps:
         rows.append(f"<li><i>{escape(s.thought)}</i><br><span class='muted'>{escape(s.action_text)} → "
@@ -68,14 +65,15 @@ def as_html(url, results):
     done = sum(score(vs)[0] for vs in results.values())
     total = sum(score(vs)[1] for vs in results.values())
     body = [f"<header><h1>AccessTwin report</h1><p>{escape(url)}</p><p>{date.today():%d %B %Y}</p>",
-            f'<p><span class="big">{done} / {total}</span> journeys completed by the virtual visitors</p>'
-            "</header><main>"]
+            f'<p><span class="big {"good" if done == total else "bad"}">{done} of {total}</span> '
+            "journeys completed by the simulated visitors</p></header><main>"]
     for goal, visits in results.items():
         ok, n = score(visits)
-        body.append(f"<h2>Task: {escape(goal)} <span class='muted'>({ok}/{n} succeeded)</span></h2>")
-        body.append('<div class="grid">' + "".join(_visit(v, goal) for v in visits) + "</div>")
-        body.extend(_details(v) for v in visits)
-    body.append(f"<footer>Made with AccessTwin {__version__}: AI visitors with disabilities test the site in a real browser. "
+        body.append(f"<h2>{escape(goal)}: {ok} of {n} visitors completed the task</h2>")
+        body.append("<table><tr><th>Visitor</th><th>What stopped them</th><th>WCAG 2.2</th><th>Fix</th></tr>"
+                    + "".join(_row(v) for v in visits) + "</table>")
+        body.extend(_details(v, goal) for v in visits)
+    body.append(f"<footer>AccessTwin {__version__}: simulated visitors with disabilities test the site in a real browser. "
                 "A visitor who gets stuck is a strong signal, not a legal audit: confirm with real users.</footer>")
     body.append("</main>")
     return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>AccessTwin report</title>'

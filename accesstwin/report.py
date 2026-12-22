@@ -4,8 +4,8 @@ from .audit import RELEVANT
 
 SAME_AS = {"color-contrast": "pale-text", "target-size": "small-target"}
 
-LABEL = {"success": "✅ Succeeded", "blocked": "❌ Blocked", "out_of_steps": "⚠️ Ran out of steps", "error": "⚠️ Error",
-         "refused": "🚫 Site refused the test browser", "stuck": "❔ Stuck, cause unclear"}
+LABEL = {"success": "Succeeded", "blocked": "Blocked", "out_of_steps": "Ran out of steps", "error": "Error",
+         "refused": "Not counted: the site refused the test browser", "stuck": "Stuck, cause unclear"}
 
 
 def score(visits):
@@ -38,7 +38,7 @@ def as_markdown(url, task, visits):
              f"**Score:** {ok}/{total} visitors succeeded", ""]
     for v in visits:
         p = v.persona
-        lines.append(f"## {p.emoji} {p.name} ({p.summary}): {LABEL.get(v.status, v.status)}")
+        lines.append(f"## {p.name} ({p.summary}): {LABEL.get(v.status, v.status)}")
         lines.append(f"{len(v.steps)} steps. {v.reason}")
         for issue, count in main_issues(v):
             where = f" ({count} places)" if count > 1 else ""
