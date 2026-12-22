@@ -332,7 +332,7 @@ def _confirm_sent(task, steps, brain):
     return True, ""
 
 
-def _one(url, task, key, brain, success_text, max_steps, on_step, stop):
+def visit_alone(url, task, key, brain, success_text, max_steps, on_step, stop):
     """One visitor in a browser of their own, so the visitors can run side by side."""
     with browser() as b:
         return run_visit(b, url, task, key, brain, success_text, max_steps, on_step=on_step, stop=stop)
@@ -347,7 +347,7 @@ def run_all(url, task, persona_keys, brain="claude", success_text="", max_steps=
             return [run_visit(b, url, task, k, brain, success_text, max_steps, on_step=on_step, stop=stop)
                     for k in persona_keys]
     with ThreadPoolExecutor(max_workers=len(persona_keys)) as pool:
-        jobs = [pool.submit(_one, url, task, k, brain, success_text, max_steps, on_step, stop) for k in persona_keys]
+        jobs = [pool.submit(visit_alone, url, task, k, brain, success_text, max_steps, on_step, stop) for k in persona_keys]
         return [j.result() for j in jobs]
 
 
