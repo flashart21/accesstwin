@@ -27,6 +27,8 @@ def parse(argv=None):
     ap.add_argument("--html", metavar="FILE", default="", help="Save a self-contained HTML report")
     ap.add_argument("--markdown", metavar="FILE", default="", help="Save the Markdown report")
     ap.add_argument("--replay", metavar="DIR", default="", help="Save a GIF replay of each visit in DIR")
+    ap.add_argument("--sequential", action="store_true",
+                    help="Run the visitors one after the other instead of side by side")
     ap.add_argument("--min-score", type=float, default=None, metavar="X",
                     help="Exit with code 1 if the share of journeys completed is below X (0 to 1)")
     return ap.parse_args(argv)
@@ -44,9 +46,10 @@ def main(argv=None):
     if args.discover or not args.task:
         tasks = runner.discover_tasks(args.url, args.discover or 3, brain)
         print("Tasks found:", *[f"  - {t.goal}  ({t.why})" for t in tasks], sep="\n")
-        results = runner.run_tasks(args.url, tasks, visitors, brain, on_step=show)
+        results = runner.run_tasks(args.url, tasks, visitors, brain, on_step=show, parallel=not args.sequential)
     else:
-        results = {args.task: runner.run_all(args.url, args.task, visitors, brain, args.success, on_step=show)}
+        results = {args.task: runner.run_all(args.url, args.task, visitors, brain, args.success, on_step=show,
+                                                parallel=not args.sequential)}
 
     markdown = "\n\n".join(report.as_markdown(args.url, goal, visits) for goal, visits in results.items())
     print()

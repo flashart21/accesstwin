@@ -140,5 +140,32 @@ def create_app():
     return app
 
 
+def is_running(port=5001):
+    import socket
+
+    with socket.socket() as s:
+        s.settimeout(0.5)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+def start_in_background(port=5001):
+    """Start BrokenBank inside this process (used by the app's "Try the demo" button). Does nothing if it is
+    already running. Returns True once the site answers."""
+    import threading
+    import time
+
+    from werkzeug.serving import make_server
+
+    if is_running(port):
+        return True
+    server = make_server("127.0.0.1", port, create_app(), threaded=True)
+    threading.Thread(target=server.serve_forever, daemon=True, name="brokenbank").start()
+    for _ in range(50):
+        if is_running(port):
+            return True
+        time.sleep(0.1)
+    return False
+
+
 if __name__ == "__main__":
     create_app().run(port=5001)

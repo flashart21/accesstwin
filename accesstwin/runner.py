@@ -1,6 +1,7 @@
 """Runs each visitor on a website: perceive -> decide -> act, until success, giving up or the step limit."""
 
 import re
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from urllib.parse import urlparse
 from dataclasses import dataclass, field
@@ -167,8 +168,9 @@ def _shows(page, text):
 
 
 def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_steps=None, seed=7, on_step=None,
-              safe=None):
-    """One visitor tries one task. `safe` (default: on for real websites) stops any form from being sent."""
+              safe=None, stop=None):
+    """One visitor tries one task. `safe` (default: on for real websites) stops any form from being sent.
+    `stop` (a threading.Event) ends the visit early when it is set, e.g. by a Stop button."""
     persona = ALL[persona_key](seed=seed)
     visit = Visit(persona=persona)
     mind = BRAINS[brain](persona, task)
@@ -189,6 +191,9 @@ def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_st
         settle(page)
         dismiss_cookies(page)
         for number in range(1, (max_steps or config.MAX_STEPS) + 1):
+            if stop is not None and stop.is_set():
+                visit.status, visit.reason = "error", "Stopped before the end."
+                break
             if _shows(page, success_text):
                 visit.status, visit.reason = "success", f'The page shows "{success_text}".'
                 break
@@ -327,9 +332,23 @@ def _confirm_sent(task, steps, brain):
     return True, ""
 
 
-def run_all(url, task, persona_keys, brain="claude", success_text="", max_steps=None, on_step=None):
+def _one(url, task, key, brain, success_text, max_steps, on_step, stop):
+    """One visitor in a browser of their own, so the visitors can run side by side."""
     with browser() as b:
-        return [run_visit(b, url, task, k, brain, success_text, max_steps, on_step=on_step) for k in persona_keys]
+        return run_visit(b, url, task, key, brain, success_text, max_steps, on_step=on_step, stop=stop)
+
+
+def run_all(url, task, persona_keys, brain="claude", success_text="", max_steps=None, on_step=None,
+            parallel=True, stop=None):
+    """Every visitor tries the task: side by side (one browser each, about 4x faster) or one after the other.
+    Each visit is the same either way; the results come back in the order of persona_keys."""
+    if not parallel or len(persona_keys) < 2:
+        with browser() as b:
+            return [run_visit(b, url, task, k, brain, success_text, max_steps, on_step=on_step, stop=stop)
+                    for k in persona_keys]
+    with ThreadPoolExecutor(max_workers=len(persona_keys)) as pool:
+        jobs = [pool.submit(_one, url, task, k, brain, success_text, max_steps, on_step, stop) for k in persona_keys]
+        return [j.result() for j in jobs]
 
 
 def discover_tasks(url, n=4, brain="claude"):
@@ -340,11 +359,10 @@ def discover_tasks(url, n=4, brain="claude"):
         return discover(page, url, n, brain)
 
 
-def run_tasks(url, tasks, persona_keys, brain="claude", max_steps=None, on_step=None):
+def run_tasks(url, tasks, persona_keys, brain="claude", max_steps=None, on_step=None, parallel=True):
     """Every visitor tries every task. Returns {task goal: [Visit, ...]}."""
     results = {}
-    with browser() as b:
-        for task in tasks:
-            goal = getattr(task, "goal", task)
-            results[goal] = [run_visit(b, url, goal, k, brain, "", max_steps, on_step=on_step) for k in persona_keys]
+    for task in tasks:
+        goal = getattr(task, "goal", task)
+        results[goal] = run_all(url, goal, persona_keys, brain, "", max_steps, on_step, parallel)
     return results
