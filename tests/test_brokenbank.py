@@ -84,7 +84,7 @@ def test_html_report(site, browser):
     from accesstwin import html_report
     visits = [visit(browser, site + "/broken", k) for k in ("mike", "emma")]
     page = html_report.as_html(site + "/broken", {"Create an account": visits})
-    assert page.startswith("<!DOCTYPE html>") and "0 / 2" in page
+    assert page.startswith("<!DOCTYPE html>") and "0 of 2" in page
     assert page.count("data:image/gif;base64,") == 2
 
 
