@@ -37,9 +37,12 @@ pip install -r requirements.txt
 playwright install chromium
 cp .env.example .env          # then put your Anthropic API key in .env
 
-python -m demo_site.brokenbank            # demo site on http://127.0.0.1:5001
-python -m streamlit run app.py            # in a second terminal (same venv)
+python -m streamlit run app.py            # then click "Try the demo"
 ```
+
+The app starts the BrokenBank demo site by itself (`python -m demo_site.brokenbank` still works on its own).
+The four visitors run side by side, each in their own browser: on gov.uk a test takes 17 s instead of 55 s
+(`--sequential` on the command line runs them one after the other).
 
 Command line:
 
