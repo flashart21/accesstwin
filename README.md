@@ -13,6 +13,10 @@ shows **who got stuck, where, and how to fix it**.
 | ✋ **Mike**, hand tremor | Every click lands 7.5–11 px away from where he aims: a 24 × 24 px target is always hit, a 9 × 9 px one never | Targets smaller than 24 × 24 px |
 | 📖 **Emma**, dyslexia | Understands short, plain sentences only | Technical error messages |
 
+## Live demo
+
+Try it online: **[accesstwin.streamlit.app](https://accesstwin.streamlit.app/)**. On the public version, tests run one at a time, tests with Claude are limited, and only public websites can be tested.
+
 ## How it works
 
 ```
@@ -150,6 +154,25 @@ Tests (offline visitors, no API key): `pytest -q` (34 tests)
   is reported as *refused by the site*, not as an accessibility problem. AccessTwin does not try to get around them.
 - Cookie banners are closed before the visit (refusing cookies when the banner allows it); long pages are scrolled; Sarah uses the screen-reader element list
   ("rotor") to jump to named links, buttons and fields, like real screen-reader users do.
+
+## Put it online
+
+Set `ACCESSTWIN_HOSTED=1` to run AccessTwin as a public website. Then:
+- one test runs at a time, and the others wait their turn;
+- each visitor gets 3 tests with Claude per hour, with a daily cap for the whole server;
+- the browsers can only open public websites, never the server itself or a private network;
+- the Claude key is read from the server's secrets and never shown.
+
+**Streamlit Community Cloud:** deploy `app.py` from this repository with Python 3.12. `packages.txt` installs Chromium. In *Settings > Secrets*, add:
+
+```toml
+ACCESSTWIN_HOSTED = "1"
+ANTHROPIC_API_KEY = "your-key"
+```
+
+Optional settings: `ACCESSTWIN_PARALLEL` (browsers side by side, default 1), `ACCESSTWIN_TESTS_PER_HOUR` (default 3), `ACCESSTWIN_TESTS_PER_DAY` (default 60), `ACCESSTWIN_TEST_SECONDS` (default 420).
+
+**Any Docker host** (Railway, Fly.io, Cloud Run): `docker build -t accesstwin .`, then run it with `-e ANTHROPIC_API_KEY=...` on port 8501, or on `$PORT`.
 
 ## The demo: BrokenBank
 

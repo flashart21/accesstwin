@@ -229,6 +229,18 @@ details summary p {{font-size: 16px !important; color: {SOFT} !important}}
 .four small {{font-size: 15px; color: {SOFT}; line-height: 1.6; display: block}}
 .calm {{font-size: 20px; line-height: 1.55; max-width: 900px; margin-top: 10px}}
 
+@media (max-width: 700px) {{
+  .hero {{height: auto; padding: 24px 0 96px}}
+  .hero .in {{padding: 0 20px}}
+  .hero h1 {{font-size: 36px}}
+  .hero p {{font-size: 18px}}
+  .hero .scene {{display: none}}
+  .st-key-search {{flex-direction: column !important; height: auto; border-radius: 24px; padding: 10px 14px 14px;
+    margin-top: -72px; align-items: stretch !important}}
+  .st-key-search > *, .st-key-search div[data-testid="stTextInput"] {{flex: 0 0 auto !important; width: 100% !important}}
+  .st-key-search .st-key-task {{border-left: 0; border-top: 1px solid #d6e0dc; padding-left: 0}}
+  .st-key-search .stButton button {{width: 100%}}
+}}
 @media (prefers-reduced-motion: reduce) {{
   *, *:before, *:after {{animation: none !important; transition: none !important}}
 }}

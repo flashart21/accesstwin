@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from playwright.sync_api import sync_playwright
 
-from . import audit, config
+from . import audit, config, hosting
 from .brain import BRAINS, judge
 from .site import SafeMode, dismiss_cookies, is_local, open_page, refused_by_site, settle
 from .personas import ALL
@@ -151,8 +151,9 @@ def describe(act):
 @contextmanager
 def browser():
     with sync_playwright() as p:
-        kwargs = {"executable_path": config.CHROMIUM_PATH} if config.CHROMIUM_PATH else {}
-        b = p.chromium.launch(**kwargs)
+        path = hosting.chromium_path()
+        kwargs = {"executable_path": path} if path else {}
+        b = p.chromium.launch(args=hosting.chromium_args(), **kwargs)
         try:
             yield b
         finally:
@@ -177,6 +178,8 @@ def run_visit(b, url, task, persona_key, brain="claude", success_text="", max_st
     context = b.new_context(viewport={"width": 1000, "height": 800}, locale="en-US")
     local = is_local(url)
     safe_mode = SafeMode() if (safe if safe is not None else not local) else None
+    if hosting.hosted():  # a public server: the browser may only reach public websites (and the demo)
+        hosting.Guard().install(context)  # installed first, so it runs after safe mode
     if safe_mode and not is_submit_task(task):
         safe_mode.counts = False  # finding information: a stopped request never means "done"
     if safe_mode:
@@ -355,8 +358,10 @@ def discover_tasks(url, n=4, brain="claude"):
     from .discover import discover
 
     with browser() as b:
-        page = b.new_page(viewport={"width": 1000, "height": 800}, locale="en-US")
-        return discover(page, url, n, brain)
+        context = b.new_context(viewport={"width": 1000, "height": 800}, locale="en-US")
+        if hosting.hosted():
+            hosting.Guard().install(context)
+        return discover(context.new_page(), url, n, brain)
 
 
 def run_tasks(url, tasks, persona_keys, brain="claude", max_steps=None, on_step=None, parallel=True):
