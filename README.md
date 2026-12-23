@@ -15,7 +15,7 @@ shows **who got stuck, where, and how to fix it**.
 
 ## Live demo
 
-Try it online: **[link coming soon](#)**. On the public version, tests run one at a time, tests with Claude are limited, and only public websites can be tested.
+Try it online: **[accesstwin.streamlit.app](https://accesstwin.streamlit.app/)**. On the public version, tests run one at a time, tests with Claude are limited, and only public websites can be tested.
 
 ## How it works
 
