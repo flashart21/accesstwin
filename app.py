@@ -9,6 +9,20 @@ import time
 
 import streamlit as st
 
+
+def _secrets_to_environment():
+    """On a hosted server the settings (and the API key) live in Streamlit secrets: copy the plain values into
+    the environment, where the rest of the code reads them. Nothing is printed."""
+    try:
+        for name, value in st.secrets.items():
+            if isinstance(value, (str, int, float, bool)) and not os.getenv(name):
+                os.environ[name] = str(value)
+    except Exception:  # no secrets file: a local install
+        pass
+
+
+_secrets_to_environment()
+
 try:
     import playwright  # noqa: F401
 except ImportError:  # usually: Streamlit was started from another Python (Anaconda) than the project venv
@@ -18,10 +32,20 @@ except ImportError:  # usually: Streamlit was started from another Python (Anaco
              "python -m playwright install chromium\npython -m streamlit run app.py\n```")
     st.stop()
 
-from accesstwin import config, html_report, live as background, people, replay, report, runner, ui
+from accesstwin import config, hosting, html_report, live as background, people, replay, report, runner, ui
 from accesstwin.personas import ALL
 
 st.set_page_config(page_title="AccessTwin", layout="wide")
+
+
+@st.cache_resource(show_spinner="Preparing the browser (first start only)...")
+def _browser_on_server():
+    return hosting.ensure_browser()
+
+
+if hosting.hosted() and _browser_on_server():
+    st.error(_browser_on_server())
+    st.stop()
 st.markdown(ui.CSS, unsafe_allow_html=True)
 
 state = st.session_state
@@ -61,6 +85,9 @@ def friendly(error):
         return "This address could not be found. Check the spelling and the internet connection."
     if "ERR_CONNECTION_REFUSED" in text:
         return "Nothing answers at this address. If it is a local site, start it first."
+    if hosting.credit_gone(text):
+        hosting.BUDGET.exhausted = True
+        return "The Claude credit for this demo is used up. Watch the demo still works with the offline rules."
     if "Overloaded" in text or "RateLimit" in text or "529" in text:
         return "The Claude API is busy. Wait a minute and run the test again."
     return f"Something went wrong during this visit ({type(error).__name__})."
@@ -100,7 +127,7 @@ def header():
 # ------------------------------------------------------------------------------------------------ home
 def address(text):
     text = text.strip()
-    if not text or re.match(r"^https?://", text):
+    if not text or re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", text):  # a scheme is kept (others are refused later)
         return text
     local = text.startswith(("127.0.0.1", "localhost"))
     return ("http://" if local else "https://") + text
@@ -108,6 +135,27 @@ def address(text):
 
 def start(kind):
     stop_run()
+    state.run_brain, state.run_note = state.brain, ""
+    # the home page's fields stop existing on the live screen: keep what this test needs
+    state.ask = {"url": address(state.url), "task": state.task.strip(), "mode": state.mode,
+                 "success": state.success.strip(), "n": state.get("n_tasks", 2)}
+    if hosting.hosted():
+        if kind == "test":
+            why = hosting.refused(address(state.url), allow_demo=False)
+            if why:
+                state.error = why
+                return
+        if state.brain == "claude":
+            history = state.setdefault("claude_runs", [])
+            why = hosting.BUDGET.check(history)
+            if why and kind == "test":
+                state.error = why + " Watch the demo still works with the offline rules."
+                return
+            if why:  # the demo goes on, honestly labelled, with the rules that need no API
+                state.run_brain = "offline"
+                state.run_note = why + " This demo runs with the offline rules instead of Claude."
+            else:
+                hosting.BUDGET.spend(history)
     state.job, state.run, state.screen = kind, None, "live"
 
 
@@ -151,7 +199,7 @@ FOLLOW_EVERY = 4  # seconds: without a click, the stage moves to whoever acted l
 
 def new_run():
     keys = [k for k in PERSONAS if state[f"use-{k}"]]
-    brain, job = state.brain, state.get("job")
+    brain, job = state.get("run_brain", state.brain), state.get("job")
     if job == "demo":
         keys = list(PERSONAS)
 
@@ -160,9 +208,10 @@ def new_run():
             return [background.Phase("Before the fix", DEMO + "/broken", "Create an account", "Welcome"),
                     background.Phase("After the fix", DEMO + "/fixed", "Create an account", "Welcome")]
     else:
-        url, mode, n = address(state.url), state.mode, state.get("n_tasks", 2)
-        success = state.success.strip() if mode == "own" else ""
-        task = state.task.strip()
+        ask = state.ask
+        url, mode, n = ask["url"], ask["mode"], ask["n"]
+        success = ask["success"] if mode == "own" else ""
+        task = ask["task"]
 
         def plan():
             ensure_demo(url)
@@ -186,6 +235,8 @@ def finish(run):
     state.run = None
     if run.error:
         state.error, state.screen = friendly(run.error), "home"
+    elif run.timed_out:
+        state.notice, state.screen = "The test took too long and was stopped. Try a simpler task.", "home"
     elif run.stopped:
         state.notice, state.screen = "The test was stopped.", "home"
     elif state.get("job") == "demo":
@@ -193,7 +244,7 @@ def finish(run):
         state.result = {"kind": "demo", "task": b.goal, "url": DEMO, "before": before, "after": after}
         state.screen = "report"
     else:
-        state.result = {"kind": "test", "url": run.results[0][0].url if run.results else address(state.url),
+        state.result = {"kind": "test", "url": run.results[0][0].url if run.results else state.ask["url"],
                         "results": {p.goal: visits for p, visits in run.results}}
         state.screen = "report"
 
@@ -206,8 +257,18 @@ def live_view():
     if run.done:
         finish(run)
         st.rerun(scope="app")
+    run.seen = time.time()  # this page is still open: the test goes on
+    if run.queued:
+        n = run.ahead()
+        st.markdown(ui.title("Another test is running. Yours starts next." if n <= 1 else
+                             f"{n} tests are ahead of yours. It starts on its own.", left=True, extra="live-t"),
+                    unsafe_allow_html=True)
+        st.button("Cancel", key="stop", on_click=stop_run)
+        return
+    if state.get("run_note"):
+        st.caption(state.run_note)
     phase, tracks = run.phase, dict(run.tracks)
-    goal = phase.goal if phase else ("Finding the main tasks" if state.mode == "auto" else state.task)
+    goal = phase.goal if phase else ("Finding the main tasks" if state.ask["mode"] == "auto" else state.ask["task"])
     t, s = st.columns([6, 1], vertical_alignment="center")
     t.markdown(ui.title(goal, left=True, extra="live-t"), unsafe_allow_html=True)
     if phase:

@@ -126,7 +126,7 @@ class SafeMode:
     def _route(self, route):
         req = route.request
         if req.method in ("GET", "HEAD", "OPTIONS"):
-            route.continue_()
+            route.fallback()  # to the next check (the address guard of a hosted server), else sent as is
             return
         line = f"{req.method} {req.resource_type} {req.url[:120]}"
         self.blocked.append(line)

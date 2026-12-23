@@ -9,7 +9,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 
-from accesstwin import replay, runner
+from accesstwin import hosting, replay, runner
 from accesstwin.personas import ALL
 
 
@@ -21,8 +21,8 @@ def _b64(image, width):
 class Track:
     key: str
     name: str
-    state: str = "run"  # run, ok, ko, skip, unclear, stop
-    thought: str = "Opening the website"
+    state: str = "wait"  # wait, run, ok, ko, skip, unclear, stop
+    thought: str = "Waiting for a browser"
     big: str = ""  # whole browser window, base64 jpeg
     thumb: str = ""
     lines: list = field(default_factory=list)  # what the screen reader said (Sarah)
@@ -51,6 +51,10 @@ class LiveRun:
         self.done = False
         self.last = None  # key of the visitor who acted last
         self.started = time.time()
+        self.seen = time.time()  # the page showing this run last asked for news (hosted: closed tabs stop)
+        self.queued = False  # waiting for another person's test to end (hosted: one test at a time)
+        self.timed_out = self.abandoned = False
+        self.ticket = object()
         self.thread = threading.Thread(target=self._main, daemon=True)
 
     def start(self):
@@ -61,8 +65,33 @@ class LiveRun:
     def stopped(self):
         return self.stop.is_set()
 
+    def ahead(self):
+        return hosting.TURNS.ahead(self.ticket)
+
+    def _watch(self):
+        """Hosted: end a test that ran too long, or whose page nobody has looked at for a while."""
+        limit = hosting.test_seconds()
+        while not self.done:
+            now = time.time()
+            if not self.queued and now - self.started > limit:
+                self.timed_out = True
+                self.stop.set()
+            if now - self.seen > hosting.idle_seconds():
+                self.abandoned = True
+                self.stop.set()
+            time.sleep(2)
+
     def _main(self):
+        turn = hosting.hosted()
         try:
+            if turn:
+                threading.Thread(target=self._watch, daemon=True).start()
+                self.queued = True
+                got = hosting.TURNS.wait(self.ticket, self.stop)
+                self.queued = False
+                self.started = time.time()  # the time limit counts from the start of the test itself
+                if not got:
+                    return
             for phase in self.plan():
                 if self.stop.is_set():
                     break
@@ -70,6 +99,8 @@ class LiveRun:
         except Exception as e:  # shown to the person as one readable sentence
             self.error = e
         finally:
+            if turn:
+                hosting.TURNS.done(self.ticket)
             self.done = True
 
     def _step(self, persona, step):
@@ -82,12 +113,17 @@ class LiveRun:
         t.at = time.time()
         self.last = persona.key
 
+    def _visit(self, phase, key):
+        t = self.tracks[key]
+        t.state, t.thought = "run", "Opening the website"
+        return runner.visit_alone(phase.url, phase.goal, key, self.brain, phase.success, self.max_steps,
+                                  self._step, self.stop)
+
     def _run(self, phase):
         self.tracks = {k: Track(k, ALL[k]().name) for k in self.keys}
         self.phase = phase
-        with ThreadPoolExecutor(max_workers=len(self.keys)) as pool:
-            jobs = {pool.submit(runner.visit_alone, phase.url, phase.goal, k, self.brain, phase.success,
-                                self.max_steps, self._step, self.stop): k for k in self.keys}
+        with ThreadPoolExecutor(max_workers=hosting.parallel(len(self.keys))) as pool:
+            jobs = {pool.submit(self._visit, phase, k): k for k in self.keys}
             visits = {}
             for job in as_completed(jobs):  # each visitor's result shows as soon as their visit ends
                 k = jobs[job]
