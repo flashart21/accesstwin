@@ -28,7 +28,7 @@ state = st.session_state
 PERSONAS = {k: cls() for k, cls in ALL.items()}
 DEMO = "http://127.0.0.1:5001"
 SOURCE = "https://github.com/flashart21/accesstwin"
-for k, v in {"screen": "home", "gifs": {}, "timing": {}, "url": "canada.ca", "task": "Find how to renew a passport",
+for k, v in {"screen": "home", "gifs": {}, "timing": {}, "url": "gov.uk", "task": "Find the dates of the next UK bank holidays",
              "success": "", "mode": "own",
              "brain": "claude" if os.getenv("ANTHROPIC_API_KEY") else "offline"}.items():
     state.setdefault(k, v)
